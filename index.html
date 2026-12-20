@@ -1702,9 +1702,28 @@
         const SB_URL = "https://voetexkojcassrzhjqmd.supabase.co";
         const SB_KEY = "sb_publishable_ng2HvJg1Q5PessTQUggYsw_q4X11WuP";
 
+               let userId = localStorage.getItem('study_user_id');
+        if (!userId) {
+            userId = Math.floor(100000 + Math.random() * 900000).toString();
+            localStorage.setItem('study_user_id', userId);
+        }
+
+        const idBar = document.createElement('div');
+        idBar.style.cssText = 'position:fixed;top:8px;left:8px;background:#1e293b;color:#94a3b8;padding:4px 10px;border-radius:8px;font-size:11px;z-index:9999;border:1px solid #334155;cursor:pointer;font-family:inherit;';
+        idBar.innerHTML = `كودك: <b style="color:#38bdf8;">${userId}</b> (اضغط للتغيير)`;
+        idBar.onclick = () => {
+            const newId = prompt('اكتب كودك الخاص لاسترجاع ساعاتك (6 أرقام):', userId);
+            if (newId && /^\d+$/.test(newId.trim())) {
+                localStorage.setItem('study_user_id', newId.trim());
+                localStorage.setItem('study_1000h_total', '0');
+                location.reload();
+            }
+        };
+        document.body.appendChild(idBar);
+
         async function loadFromSupabase() {
             try {
-                const res = await fetch(`${SB_URL}/rest/v1/study_data?id=eq.1&select=content`, {
+                const res = await fetch(`${SB_URL}/rest/v1/study_data?id=eq.${userId}&select=content`, {
                     headers: { 'apikey': SB_KEY }
                 });
                 if (!res.ok) return;
@@ -1742,7 +1761,7 @@
                         'Content-Type': 'application/json',
                         'Prefer': 'resolution=merge-duplicates'
                     },
-                    body: JSON.stringify({ id: 1, content: payload })
+                    body: JSON.stringify({ id: parseInt(userId), content: payload })
                 });
             } catch(e) {}
         }
@@ -1756,7 +1775,7 @@
         }
 
         loadFromSupabase();
-        setInterval(saveToSupabase, 20000);
+        setInterval(saveToSupabase, 20000); 
     })();
 </script>
 <style>
@@ -1772,7 +1791,7 @@
 <script>
 (function() {
   const wa = document.createElement('a');
-  wa.innerText = '📲 تحدّى صاحبك';
+  wa.innerText = '📲 تحدّى صاحبك';٧
   const msg = 'أنا بدأت تحدي الـ 1000 ساعة مذاكرة! 🔥 ادخل نافسني وشوف فاضل قد إيه على الامتحانات:\nhttps://ywsfahmdalmalh-crypto.github.io/study1000/';
   wa.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(msg);
   wa.target = '_blank';
