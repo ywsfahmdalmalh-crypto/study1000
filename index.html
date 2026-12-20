@@ -2089,6 +2089,30 @@ if (document.readyState === 'loading') {
     }
   }
 </style>
+<style>
+  /* تظبيط المقاس على الموبايل والتابلت المقسوم */
+  @media (max-width: 768px) {
+    body { flex-direction: column !important; overflow-x: hidden !important; }
+    aside, nav, .sidebar { width: 100% !important; height: auto !important; flex-direction: row !important; overflow-x: auto !important; }
+    main, .content { width: 100% !important; padding: 10px !important; }
+  }
+</style>
+<script>
+(function() {
+  // 1. إبقاء الشاشة مضيئة وقت المذاكرة
+  if ('wakeLock' in navigator) {
+    navigator.wakeLock.request('screen').catch(() => {});
+  }
+
+  // 2. زرار تحدي واتساب شيك وثابت في أسفل الشاشة على الشمال
+  const wa = document.createElement('a');
+  wa.innerText = '📲 تحدّى صاحبك';
+  wa.href = 'https://wa.me' + encodeURIComponent('أنا بدأت تحدي الـ 1000 ساعة مذاكرة! 🔥 ادخل نافسني وشوف فاضل قد إيه على الامتحانات:\nhttps://github.io');
+  wa.target = '_blank';
+  wa.style.cssText = 'position:fixed;bottom:15px;left:15px;background:#25D366;color:#fff;padding:10px 16px;border-radius:50px;font-weight:bold;text-decoration:none;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.4);z-index:9999;font-family:inherit;';
+  document.body.appendChild(wa);
+})();
+</script>
 
 </body>
 </html>
