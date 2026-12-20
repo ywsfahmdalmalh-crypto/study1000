@@ -2189,6 +2189,37 @@ if (document.readyState === 'loading') {
   });
 })();
 </script>
+<script>
+setTimeout(function() {
+  // 1. مسح الصندوق المحشور على اليمين وكل الزراير القديمة
+  ['btn-card', 'snd-rain', 'snd-focus', 'card-name'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.parentElement && el.parentElement.parentElement) {
+      el.parentElement.parentElement.remove();
+    }
+  });
+  document.querySelectorAll('a').forEach(a => {
+    if (a.innerText && a.innerText.includes('تحدّى صاحبك')) {
+      if (a.parentElement && a.parentElement.tagName === 'DIV' && a.parentElement.style.position === 'fixed') {
+        a.parentElement.remove();
+      } else {
+        a.remove();
+      }
+    }
+  });
+
+  // 2. إنشاء زرار واتساب نظيف وشغال 100% تحت على الشمال
+  const waBtn = document.createElement('a');
+  waBtn.innerText = '📲 تحدّى صاحبك';
+  const myLink = 'https://ywsfahmdalmalh-crypto.github.io/study1000/';
+  const myMsg = 'أنا بدأت تحدي الـ 1000 ساعة مذاكرة! 🔥 ادخل نافسني وشوف فاضل قد إيه على الامتحانات: ' + myLink;
+  waBtn.href = 'https://whatsapp.com/send?text=' + encodeURIComponent(myMsg);
+  waBtn.target = '_blank';
+  waBtn.rel = 'noopener noreferrer';
+  waBtn.style.cssText = 'position:fixed;bottom:14px;left:14px;background:#25D366;color:#fff;padding:10px 16px;border-radius:50px;font-weight:bold;text-decoration:none;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,0.5);z-index:999999;font-family:inherit;';
+  document.body.appendChild(waBtn);
+}, 500);
+</script>
 
 </body>
 </html>
