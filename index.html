@@ -1889,6 +1889,23 @@ setTimeout(() => {
   document.body.appendChild(wa);
 }, 900);
 </script>
+<script>
+setInterval(() => {
+  const testBtn = document.getElementById('test-ring-btn');
+  if (testBtn && !document.getElementById('wa-btn-fixed')) {
+    const wa = document.createElement('button');
+    wa.id = 'wa-btn-fixed';
+    wa.innerText = '📲 تحدّى صاحبك';
+    wa.style.cssText = 'background:#25D366;color:#fff;border:none;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:bold;cursor:pointer;font-family:inherit;';
+    wa.onclick = () => {
+      const site = 'https://' + 'ywsfahmdalmalh-crypto.github.io/study1000/';
+      const msg = 'أنا بدأت تحدي الـ 1000 ساعة مذاكرة! 🔥 ادخل نافسني وشوف فاضل قد إيه على الامتحانات:\n' + site;
+      window.open( 'https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
+    };
+    testBtn.parentElement.appendChild(wa);
+  }
+}, 1000);
+</script>
 
 </body>
 </html>
