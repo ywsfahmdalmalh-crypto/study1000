@@ -1799,6 +1799,85 @@
   document.body.appendChild(wa);
 })();
 </script>
+<script>
+(function() {
+  let customAudioUrl = null;
+  let alarmInterval = null;
+
+  // 1. دالة تشغيل نغمة قوية ومتكررة لمدة 15 ثانية (أو النغمة المختارة من الجهاز)
+  window.playLongAlarm = function() {
+    if (alarmInterval) clearInterval(alarmInterval);
+    
+    // لو الطالب اختار نغمة من جهازه
+    if (customAudioUrl) {
+      const audio = new Audio(customAudioUrl);
+      audio.loop = true;
+      audio.play().catch(() => {});
+      setTimeout(() => { audio.pause(); }, 15000); // يرن 15 ثانية
+      return;
+    }
+
+    // نغمة جرس تنبيه افتراضية قوية (تتكرر 10 مرات)
+    let count = 0;
+    function ringOnce() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.4);
+      } catch(e) {}
+    }
+    ringOnce();
+    alarmInterval = setInterval(() => {
+      if (++count >= 12) clearInterval(alarmInterval);
+      else ringOnce();
+    }, 800);
+  };
+
+  // 2. ربط النغمة الطويلة بأي صوت يطلعه الموقع الأصلي (المنبه أو المؤقت)
+  const origAudioContext = window.AudioContext || window.webkitAudioContext;
+  if (origAudioContext) {
+    const origCreateOsc = origAudioContext.prototype.createOscillator;
+    origAudioContext.prototype.createOscillator = function() {
+      if (!window._isLongRinging) {
+        window._isLongRinging = true;
+        setTimeout(() => { window._isLongRinging = false; }, 15000);
+        window.playLongAlarm();
+      }
+      return origCreateOsc.apply(this, arguments);
+    };
+  }
+
+  // 3. إضافة زرار لاختيار نغمة من الجهاز + زرار تجربة الصوت
+  setTimeout(() => {
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;bottom:14px;right:14px;background:#1e293b;border:1px solid #334155;padding:6px 10px;border-radius:50px;display:flex;align-items:center;gap:6px;z-index:9999;font-family:inherit;box-shadow:0 4px 12px rgba(0,0,0,0.4);';
+    bar.innerHTML = `
+      <label style="color:#38bdf8;font-size:11px;font-weight:bold;cursor:pointer;margin:0;">
+        🎵 نغمة المنبه
+        <input type="file" accept="audio/*" id="custom-ring-input" style="display:none;">
+      </label>
+      <button id="test-ring-btn" style="background:#0284c7;color:#fff;border:none;border-radius:20px;padding:3px 8px;font-size:11px;cursor:pointer;">تجربة 🔔</button>
+    `;
+    document.body.appendChild(bar);
+
+    document.getElementById('custom-ring-input').onchange = function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        customAudioUrl = URL.createObjectURL(file);
+        alert('تم اختيار النغمة: ' + file.name + ' ✅');
+      }
+    };
+    document.getElementById('test-ring-btn').onclick = () => window.playLongAlarm();
+  }, 800);
+})();
+</script>
 
 </body>
 </html>
