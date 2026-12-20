@@ -2092,6 +2092,96 @@ setInterval(() => {
   }, 1000);
 })();
 </script>
+<script>
+(function() {
+  const SB_URL = "https://supabase.co";
+  const SB_KEY = "sb_publishable_ng2HvJg1Q5PessTQUggYsw_q4X11WuP";
+
+  async function openFixedLB() {
+    document.querySelectorAll('#bk-lb-overlay').forEach(e => e.remove());
+    const lb = document.createElement('div');
+    lb.id = 'bk-lb-overlay';
+    lb.style.cssText = 'position:fixed;inset:0;background:rgba(9,13,22,0.95);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;';
+    lb.innerHTML = `<div style="background:#1e293b;border:1px solid #fbbf24;border-radius:16px;padding:16px;max-width:480px;width:100%;max-height:85vh;display:flex;flex-direction:column;color:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;color:#fbbf24;">🏆 لوحة الشرف</h3>
+        <button id="x-lb-fix" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:bold;">إغلاق</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button id="t-st-fix" style="flex:1;padding:8px;border:none;border-radius:8px;background:#fbbf24;color:#000;font-weight:bold;cursor:pointer;">👤 أوائل الطلاب</button>
+        <button id="t-sc-fix" style="flex:1;padding:8px;border:none;border-radius:8px;background:#334155;color:#fff;font-weight:bold;cursor:pointer;">🏫 أوائل المدارس</button>
+      </div>
+      <div id="lb-box-fix" style="overflow-y:auto;flex:1;">جاري التحميل...</div>
+    </div>`;
+    document.body.appendChild(lb);
+    document.getElementById('x-lb-fix').onclick = () => lb.remove();
+
+    let players = [];
+    try {
+      const res = await fetch(`${SB_URL}/rest/v1/study_data?select=id,content`, { headers: { 'apikey': SB_KEY } });
+      if (res.ok) {
+        const rows = await res.json();
+        rows.forEach(r => {
+          try {
+            const d = JSON.parse(r.content);
+            if (d.name) players.push({ name: d.name, school: d.school || 'غير محدد', gov: d.gov || '', sec: parseInt(d.total || '0') });
+          } catch(e) {}
+        });
+      }
+    } catch(e) {}
+
+    const me = JSON.parse(localStorage.getItem('bakaloria_user') || 'null');
+    if (me && !players.some(p => p.name === me.name)) {
+      players.push({ name: me.name, school: me.school, gov: me.gov, sec: parseInt(localStorage.getItem('study_1000h_total') || '0') });
+    }
+
+    const scMap = {};
+    players.forEach(p => {
+      const k = (p.school + '_' + p.gov).trim();
+      if (!scMap[k]) scMap[k] = { n: p.school, g: p.gov, sec: 0, c: 0 };
+      scMap[k].sec += p.sec; scMap[k].c++;
+    });
+
+    players.sort((a, b) => b.sec - a.sec);
+    const schools = Object.values(scMap).sort((a, b) => b.sec - a.sec);
+    const box = document.getElementById('lb-box-fix'), b1 = document.getElementById('t-st-fix'), b2 = document.getElementById('t-sc-fix');
+
+    const renderSt = () => {
+      b1.style.background = '#fbbf24'; b1.style.color = '#000'; b2.style.background = '#334155'; b2.style.color = '#fff';
+      box.innerHTML = players.length ? players.map((p, i) => `<div style="display:flex;justify-content:space-between;background:#0f172a;padding:10px;border-radius:8px;margin-bottom:6px;"><div><b>#${i+1} ${p.name}</b><br><small style="color:#38bdf8">${p.school} (${p.gov})</small></div><b style="color:#4ade80">${(p.sec/3600).toFixed(1)} س</b></div>`).join('') : 'سجل بياناتك لتظهر هنا!';
+    };
+    const renderSc = () => {
+      b2.style.background = '#fbbf24'; b2.style.color = '#000'; b1.style.background = '#334155'; b1.style.color = '#fff';
+      box.innerHTML = schools.length ? schools.map((s, i) => `<div style="display:flex;justify-content:space-between;background:#0f172a;padding:10px;border-radius:8px;margin-bottom:6px;"><div><b>#${i+1} مدرسة ${s.n}</b><br><small style="color:#fbbf24">${s.g} • ${s.c} طلاب</small></div><b style="color:#4ade80">${(s.sec/3600).toFixed(1)} س</b></div>`).join('') : 'لا توجد مدارس مسجلة بعد!';
+    };
+    b1.onclick = renderSt; b2.onclick = renderSc; renderSt();
+  }
+
+  setInterval(() => {
+    const topBar = document.getElementById('bk-bar');
+    const editBtn = document.getElementById('b-ed');
+    if (topBar) topBar.style.display = 'none';
+
+    const examEl = Array.from(document.querySelectorAll('div, button, li, a')).find(el => el.children.length === 0 && el.innerText && el.innerText.includes('الامتحانات'));
+    if (examEl && examEl.parentElement && !document.getElementById('side-lb-btn')) {
+      const menu = examEl.parentElement;
+      const b1 = examEl.cloneNode(true);
+      b1.id = 'side-lb-btn';
+      b1.style.color = '#fbbf24';
+      b1.innerText = '🏆 ترتيب الأوائل والمدارس';
+      b1.onclick = (e) => { e.stopPropagation(); openFixedLB(); };
+      menu.appendChild(b1);
+
+      const b2 = examEl.cloneNode(true);
+      b2.id = 'side-prof-btn';
+      b2.style.color = '#38bdf8';
+      b2.innerText = '👤 بياناتي ومدرستي';
+      b2.onclick = (e) => { e.stopPropagation(); if (editBtn) editBtn.click(); };
+      menu.appendChild(b2);
+    }
+  }, 800);
+})();
+</script>
 
 </body>
 </html>
