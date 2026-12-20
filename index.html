@@ -2168,6 +2168,27 @@ if (document.readyState === 'loading') {
   });
 })();
 </script>
+<script>
+(function() {
+  // 1. مسح الصندوق اللي محشور في القائمة اليمين نهائياً
+  document.querySelectorAll('div').forEach(el => {
+    if (el.querySelector('#btn-card') || el.querySelector('#snd-rain')) {
+      el.remove();
+    }
+  });
+
+  // 2. تصحيح رابط زرار الواتساب الصغير اللي تحت
+  const siteUrl = 'https://github.io';
+  const text = 'أنا بدأت تحدي الـ 1000 ساعة مذاكرة! 🔥 ادخل نافسني وشوف فاضل قد إيه على الامتحانات:\n' + siteUrl;
+  const fullWaLink = 'https://wa.me' + encodeURIComponent(text);
+
+  document.querySelectorAll('a').forEach(a => {
+    if (a.innerText && a.innerText.includes('تحدّى صاحبك')) {
+      a.setAttribute('href', fullWaLink);
+    }
+  });
+})();
+</script>
 
 </body>
 </html>
