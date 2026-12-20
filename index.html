@@ -2182,6 +2182,77 @@ setInterval(() => {
   }, 800);
 })();
 </script>
+<script>
+(function() {
+  let studyMins = 0;
+  let checkModal = null;
+
+  setInterval(() => {
+    const isRunning = Array.from(document.querySelectorAll('button')).some(b => 
+      b.innerText && (b.innerText.includes('إيقاف') || b.innerText.includes('إيقاف مؤقت'))
+    );
+
+    if (!isRunning) {
+      studyMins = 0;
+      return;
+    }
+
+    studyMins++;
+
+    // بعد 45 دقيقة مذاكرة متواصلة، اطلب تأكيد الحضور بمهلة 5 دقائق
+    if (studyMins >= 45 && !checkModal) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.frequency.value = 660;
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.4);
+      } catch(e) {}
+
+      checkModal = document.createElement('div');
+      checkModal.style.cssText = 'position:fixed;inset:0;background:rgba(9,13,22,0.94);z-index:9999999;display:flex;align-items:center;justify-content:center;padding:15px;direction:rtl;font-family:inherit;';
+      checkModal.innerHTML = `
+        <div style="background:#1e293b;border:2px solid #fbbf24;border-radius:16px;padding:22px;max-width:360px;width:100%;text-align:center;color:#fff;">
+          <h3 style="margin:0 0 10px;color:#fbbf24;">👀 تأكيد الحضور (منع الغش)</h3>
+          <p style="font-size:13px;color:#cbd5e1;margin-bottom:16px;">عدى 45 دقيقة مذاكرة! معاك <b>5 دقايق</b> تدوس تأكيد، وإلا العداد هيقف وهيتخصم الـ 45 دقيقة حفاظاً على نزاهة الترتيب.</p>
+          <button id="confirm-awake-btn" style="width:100%;padding:12px;background:#10b981;color:#fff;border:none;border-radius:10px;font-weight:bold;font-size:15px;cursor:pointer;">✅ أيوة لسه بذاكر!</button>
+        </div>
+      `;
+      document.body.appendChild(checkModal);
+
+      // مهلة 5 دقائق (300,000 مللي ثانية)
+      const autoPunishTimer = setTimeout(() => {
+        const stopBtn = Array.from(document.querySelectorAll('button')).find(b => 
+          b.innerText && (b.innerText.includes('إيقاف') || b.innerText.includes('إيقاف مؤقت'))
+        );
+        if (stopBtn) stopBtn.click();
+
+        // خصم الـ 45 دقيقة (2700 ثانية)
+        const cur = parseInt(localStorage.getItem('study_1000h_total') || '0');
+        localStorage.setItem('study_1000h_total', Math.max(0, cur - 2700).toString());
+
+        if (checkModal) {
+          checkModal.innerHTML = `<div style="background:#1e293b;border:2px solid #ef4444;border-radius:16px;padding:20px;max-width:350px;text-align:center;color:#fff;">
+            <h3 style="color:#ef4444;margin:0 0 8px;">🚫 تم إيقاف العداد وخصم 45 دقيقة</h3>
+            <p style="font-size:13px;color:#cbd5e1;">لم يتم تأكيد الحضور خلال 5 دقائق، تم خصم الوقت الوهمي حفاظاً على عدالة المنافسة بين المدارس.</p>
+            <button onclick="location.reload()" style="margin-top:10px;padding:8px 18px;background:#ef4444;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;">تحديث الصفحة</button>
+          </div>`;
+        }
+        studyMins = 0;
+        checkModal = null;
+      }, 300000);
+
+      document.getElementById('confirm-awake-btn').onclick = () => {
+        clearTimeout(autoPunishTimer);
+        checkModal.remove();
+        checkModal = null;
+        studyMins = 0;
+      };
+    }
+  }, 60000);
+})();
+</script>
 
 </body>
 </html>
