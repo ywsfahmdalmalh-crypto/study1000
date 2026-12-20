@@ -1906,6 +1906,96 @@ setInterval(() => {
   }
 }, 1000);
 </script>
+<script>
+(function() {
+  const SB_URL = "https://voetexkojcassrzhjqmd.supabase.co";
+
+  const SB_KEY = "sb_publishable_ng2HvJg1Q5PessTQUggYsw_q4X11WuP";
+
+  const tracks = {
+    "الطب وعلوم الحياة": ["الفيزياء", "الرياضيات"],
+    "الهندسة وعلوم الحاسب": ["الكيمياء", "البرمجة والذكاء الاصطناعي"],
+    "الأعمال": ["المحاسبة", "إدارة الأعمال"],
+    "الآداب والفنون": ["علم النفس", "اللغة الأجنبية الثانية"]
+  };
+  const govs = ["القاهرة","الجيزة","الإسكندرية","الفيوم","بني سويف","المنيا","أسيوط","سوهاج","قنا","الأقصر","أسوان","الدقهلية","الشرقية","الغربية","المنوفية","البحيرة","كفر الشيخ","دمياط","بورسعيد","الإسماعيلية","السويس","القليوبية","مطروح","الوادي الجديد","البحر الأحمر","شمال سيناء","جنوب سيناء"];
+  let user = JSON.parse(localStorage.getItem('bakaloria_user') || 'null');
+
+  function normSchool(s) {
+    return (s || 'غير محدد').trim().replace(/^مدرس[ةه]\s+/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  }
+
+  function showAuthModal() {
+    if (document.getElementById('bk-modal')) return;
+    const m = document.createElement('div'); m.id = 'bk-modal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(9,13,22,0.96);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;';
+    m.innerHTML = `<div style="background:#1e293b;border:1px solid #38bdf8;border-radius:16px;padding:18px;max-width:400px;width:100%;color:#fff;">
+      <h3 style="margin:0 0 10px;color:#38bdf8;text-align:center;">🎓 تسجيل تانية بكالوريا والمدرسة</h3>
+      <input id="bk-nm" value="${user?.name||''}" placeholder="الاسم بالكامل" style="width:100%;padding:9px;margin-bottom:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;box-sizing:border-box;">
+      <input id="bk-ph" type="tel" value="${user?.phone||''}" placeholder="رقم الموبايل (01xxxxxxxxx)" style="width:100%;padding:9px;margin-bottom:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;box-sizing:border-box;">
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <select id="bk-gv" style="width:42%;padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;">${govs.map(g=>`<option ${user?.gov===g?'selected':''}>${g}</option>`).join('')}</select>
+        <input id="bk-sc" value="${user?.school||''}" placeholder="اسم المدرسة" style="width:58%;padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;box-sizing:border-box;">
+      </div>
+      <select id="bk-tr" style="width:100%;padding:9px;margin-bottom:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;">${Object.keys(tracks).map(t=>`<option value="${t}" ${user?.track===t?'selected':''}>${t}</option>`).join('')}</select>
+      <select id="bk-sb" style="width:100%;padding:9px;margin-bottom:12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;"></select>
+      <button id="bk-go" style="width:100%;padding:11px;background:#0284c7;color:#fff;border:none;border-radius:10px;font-weight:bold;cursor:pointer;">🚀 ابدأ التحدي</button>
+    </div>`;
+    document.body.appendChild(m);
+    const tr = document.getElementById('bk-tr'), sb = document.getElementById('bk-sb');
+    const upd = () => sb.innerHTML = tracks[tr.value].map(s=>`<option ${user?.subject===s?'selected':''}>${s}</option>`).join('');
+    tr.onchange = upd; upd();
+    document.getElementById('bk-go').onclick = async () => {
+      const name = document.getElementById('bk-nm').value.trim(), phone = document.getElementById('bk-ph').value.trim().replace(/\D/g,''), school = document.getElementById('bk-sc').value.trim();
+      if (!name || phone.length < 10 || !school) return alert('اكمل بياناتك واسم مدرستك!');
+      user = { name, phone, gov: document.getElementById('bk-gv').value, school, track: tr.value, subject: sb.value };
+      localStorage.setItem('bakaloria_user', JSON.stringify(user)); localStorage.setItem('study_user_id', phone);
+      await syncCloud(); m.remove(); toast(`عاش يا ${name}! 🔥 بتمثل مدرسة ${school}`); initBar();
+    };
+  }
+  async function syncCloud() {
+    if (!user) return;
+    const payload = JSON.stringify({ ...user, total: localStorage.getItem('study_1000h_total')||'0', target: localStorage.getItem('study_target_hours')||'1000', todos: localStorage.getItem('study_todos')||'[]', logs: localStorage.getItem('study_logs')||'[]', exams: localStorage.getItem('study_exams')||'[]' });
+    try { await fetch(`${SB_URL}/rest/v1/study_data`, { method:'POST', headers:{'apikey':SB_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates'}, body:JSON.stringify({id:parseInt(user.phone),content:payload}) }); } catch(e){}
+  }
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;top:52px;left:50%;transform:translateX(-50%);background:#059669;color:#fff;padding:8px 18px;border-radius:50px;font-weight:bold;font-size:12px;z-index:999999;direction:rtl;';
+    t.innerText = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4500);
+  }
+  setInterval(() => { if (user) { toast(`عاش يا ${user.name}! 🔥 ارفع اسم مدرسة ${user.school}`); syncCloud(); } }, 900000);
+
+  async function openLB() {
+    const lb = document.createElement('div');
+    lb.style.cssText = 'position:fixed;inset:0;background:rgba(9,13,22,0.95);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;';
+    lb.innerHTML = `<div style="background:#1e293b;border:1px solid #fbbf24;border-radius:16px;padding:16px;max-width:480px;width:100%;max-height:85vh;display:flex;flex-direction:column;color:#fff;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:10px;"><h3 style="margin:0;color:#fbbf24;">🏆 لوحة الشرف</h3><button id="x-lb" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:4px 10px;">إغلاق</button></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;"><button id="t-st" style="flex:1;padding:8px;border:none;border-radius:8px;background:#fbbf24;color:#000;font-weight:bold;">👤 أوائل الطلاب</button><button id="t-sc" style="flex:1;padding:8px;border:none;border-radius:8px;background:#334155;color:#fff;font-weight:bold;">🏫 أوائل المدارس</button></div>
+      <div id="lb-box" style="overflow-y:auto;flex:1;">جاري التحميل...</div></div>`;
+    document.body.appendChild(lb); document.getElementById('x-lb').onclick = () => lb.remove();
+    const res = await fetch(`${SB_URL}/rest/v1/study_data?select=id,content`, { headers:{'apikey':SB_KEY} });
+    const rows = await res.json(), players = [], scMap = {};
+    rows.forEach(r => { try { const d = JSON.parse(r.content); const sec = parseInt(d.total||'0'); players.push({name:d.name||`طالب #${r.id}`,school:d.school||'',gov:d.gov||'',sec}); if(d.school){const k=normSchool(d.school)+d.gov; if(!scMap[k]) scMap[k]={n:d.school,g:d.gov,sec:0,c:0}; scMap[k].sec+=sec; scMap[k].c++;} } catch(e){} });
+    players.sort((a,b)=>b.sec-a.sec); const schools = Object.values(scMap).sort((a,b)=>b.sec-a.sec);
+    const box = document.getElementById('lb-box'), b1 = document.getElementById('t-st'), b2 = document.getElementById('t-sc');
+    const showSt = () => { b1.style.background='#fbbf24';b1.style.color='#000';b2.style.background='#334155';b2.style.color='#fff'; box.innerHTML = players.slice(0,30).map((p,i)=>`<div style="display:flex;justify-content:space-between;background:#0f172a;padding:9px;border-radius:8px;margin-bottom:6px;"><div><b>#${i+1} ${p.name}</b><br><small style="color:#38bdf8">${p.school} (${p.gov})</small></div><b style="color:#4ade80">${(p.sec/3600).toFixed(1)} س</b></div>`).join(''); };
+    const showSc = () => { b2.style.background='#fbbf24';b2.style.color='#000';b1.style.background='#334155';b1.style.color='#fff'; box.innerHTML = schools.slice(0,30).map((s,i)=>`<div style="display:flex;justify-content:space-between;background:#0f172a;padding:9px;border-radius:8px;margin-bottom:6px;"><div><b>#${i+1} مدرسة ${s.n}</b><br><small style="color:#fbbf24">${s.g} • ${s.c} طلاب</small></div><b style="color:#4ade80">${(s.sec/3600).toFixed(1)} س</b></div>`).join(''); };
+    b1.onclick = showSt; b2.onclick = showSc; showSt();
+  }
+
+  function initBar() {
+    if (!user) return showAuthModal();
+    document.getElementById('bk-bar')?.remove();
+    const b = document.createElement('div'); b.id = 'bk-bar';
+    b.style.cssText = 'position:fixed;top:8px;left:8px;background:#0f172a;border:1px solid #38bdf8;padding:5px 10px;border-radius:50px;display:flex;align-items:center;gap:6px;z-index:99999;font-size:11px;color:#fff;direction:rtl;';
+    b.innerHTML = `<span>👋 <b>${user.name}</b></span><button id="b-lb" style="background:#fbbf24;color:#000;border:none;border-radius:20px;padding:3px 8px;font-weight:bold;cursor:pointer;">🏆 الترتيب</button><button id="b-ed" style="background:#334155;color:#fff;border:none;border-radius:20px;padding:3px 7px;cursor:pointer;">بياناتي</button>`;
+    document.body.appendChild(b); document.getElementById('b-lb').onclick = openLB; document.getElementById('b-ed').onclick = showAuthModal;
+    setInterval(syncCloud, 20000);
+  }
+  setTimeout(initBar, 700);
+})();
+</script>
 
 </body>
 </html>
