@@ -2113,6 +2113,41 @@ if (document.readyState === 'loading') {
   document.body.appendChild(wa);
 })();
 </script>
+<style>
+  @media (max-width: 768px) {
+    body { flex-direction: column !important; overflow-x: hidden !important; }
+    aside, nav, .sidebar { width: 100% !important; height: auto !important; flex-direction: row !important; overflow-x: auto !important; }
+    main, .content { width: 100% !important; padding: 10px !important; }
+  }
+</style>
+<script>
+(function() {
+  // 1. إخفاء ومسح العناصر المتداخلة القديمة فوراً
+  document.querySelectorAll('body > div, body > a').forEach(el => {
+    if (el.innerText && (el.innerText.includes('تحدّى صاحبك') || el.innerText.includes('صمّم بطاقة إنجازي') || el.innerText.includes('العد التنازلي للامتحانات'))) {
+      el.remove();
+    }
+  });
+
+  // 2. إبقاء الشاشة مضيئة
+  if ('wakeLock' in navigator) {
+    navigator.wakeLock.request('screen').catch(() => {});
+  }
+
+  // 3. شريط سفلي موحد وشيك (بعيد عن القائمة الأساسية)
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#0f172a;border:1px solid #334155;padding:8px 14px;border-radius:50px;display:flex;align-items:center;gap:10px;z-index:99999;box-shadow:0 4px 15px rgba(0,0,0,0.6);max-width:95vw;direction:rtl;font-family:inherit;';
+  
+  const realUrl = 'https://github.io';
+  const waMsg = 'أنا بدأت تحدي الـ 1000 ساعة مذاكرة! 🔥 ادخل نافسني وشوف فاضل قد إيه على الامتحانات:\n' + realUrl;
+
+  bar.innerHTML = `
+    <span style="color:#38bdf8;font-size:12px;font-weight:bold;white-space:nowrap;">🌱 مبتدئ في التحدي</span>
+    <a href="https://wa.me{encodeURIComponent(waMsg)}" target="_blank" style="background:#25D366;color:#fff;padding:6px 12px;border-radius:20px;text-decoration:none;font-size:12px;font-weight:bold;white-space:nowrap;">📲 تحدّى صاحبك</a>
+  `;
+  document.body.appendChild(bar);
+})();
+</script>
 
 </body>
 </html>
