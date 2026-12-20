@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تحدي 1000 ساعة مذاكرة</title>
+    <style>
+        :root {
+            --bg-color: #000000;
+            --card-bg: #171717;
+            --text-main: #ffffff;
+            --text-muted: #8e8e93;
+            --accent: #3e82f7;
+            --danger: #ff453a;
+            --success: #32d74b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-color); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        .progress-header { background: var(--card-bg); padding: 15px 20px; border-bottom: 1px solid #2c2c2e; }
+        .progress-info { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; color: var(--text-muted); }
+        .progress-info span.highlight { color: var(--accent); font-weight: bold; }
+        .progress-bar-bg { width: 100%; height: 8px; background: #2c2c2e; border-radius: 4px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
+
+        .content { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .tab-pane { display: none; width: 100%; max-width: 450px; flex-direction: column; align-items: center; }
+        .tab-pane.active { display: flex; }
+
+        .time-display { font-size: 46px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: 2px; margin: 30px 0; text-align: center; direction: ltr; }
+        .time-display .ms { font-size: 22px; color: var(--text-muted); }
+
+        .controls { display: flex; gap: 15px; justify-content: center; width: 100%; margin-top: 20px; flex-wrap: wrap; }
+        button { border: none; border-radius: 50px; padding: 14px 30px; font-size: 17px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-secondary { background: #2c2c2e; color: white; }
+        .btn-success { background: var(--success); color: black; }
+        .timer-inputs { display: flex; gap: 10px; direction: ltr; margin-bottom: 20px; }
+        .input-group { display: flex; flex-direction: column; align-items: center; }
+        .input-group input { width: 85px; height: 70px; background: var(--card-bg); border: 1px solid #333; border-radius: 16px; color: white; font-size: 32px; text-align: center; outline: none; }
+        .input-group input:focus { border-color: var(--accent); }
+        .input-group label { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+        .card { background: var(--card-bg); width: 100%; padding: 20px; border-radius: 20px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .alarm-form { display: flex; gap: 10px; width: 100%; margin-bottom: 20px; }
+        .alarm-form input[type="time"] { flex: 1; background: var(--card-bg); border: 1px solid #333; color: white; padding: 12px; border-radius: 15px; font-size: 18px; color-scheme: dark; }
+        .alarm-form input[type="text"] { flex: 1.5; background: var(--card-bg); border: 1px solid #333; color: white; padding: 12px; border-radius: 15px; font-size: 16px; }
+        .delete-btn { background: transparent; color: var(--danger); padding: 8px 12px; font-size: 14px; }
+
+        .bottom-nav { display: flex; background: var(--bg-color); border-top: 1px solid #2c2c2e; padding: 10px 0 20px 0; }
+        .nav-item { flex: 1; text-align: center; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; padding: 8px 0; position: relative; }
+        .nav-item.active { color: var(--text-main); }
+        .nav-item.active::after { content: ''; position: absolute; bottom: 0; left: 30%; right: 30%; height: 3px; background: var(--accent); border-radius: 2px; }
+
+        .laps-list { width: 100%; max-height: 150px; overflow-y: auto; margin-top: 20px; border-top: 1px solid #2c2c2e; }
+        .lap-item { display: flex; justify-content: space-between; padding: 10px 5px; border-bottom: 1px solid #1c1c1e; font-size: 14px; color: var(--text-muted); direction: ltr; }
+    </style>
+</head>
+<body>
+
+    <div class="progress-header">
+        <div class="progress-info">
+            <span>إجمالي المذاكرة المحفوظ: <span class="highlight" id="total-saved-text">0000:00:00</span></span>
+            <span>الهدف: 1000 ساعة (<span id="percent-text">0%</span>)</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+    </div>
+
+    <div class="content">
+        <div id="tab-alarm" class="tab-pane">
+            <div class="alarm-form">
+                <input type="time" id="alarm-time" required>
+                <input type="text" id="alarm-label" placeholder="اسم المنبه (مثال: مذاكرة)">
+                <button class="btn-primary" style="padding: 12px 20px;" onclick="addAlarm()">+</button>
+            </div>
+            <div id="alarms-list" style="width: 100%;"></div>
+        </div>
+
+        <div id="tab-world" class="tab-pane">
+            <div class="card">
+                <div>
+                    <div style="font-size: 20px; font-weight: bold;">القاهرة</div>
+                    <div style="font-size: 13px; color: var(--text-muted);" id="cairo-date">--</div>
+                </div>
+                <div style="font-size: 28px; font-weight: 300; direction: ltr;" id="cairo-time">--:--</div>
+            </div>
+            <div class="card">
+                <div>
+                    <div style="font-size: 20px; font-weight: bold;">مكة المكرمة</div>
+                    <div style="font-size: 13px; color: var(--text-muted);">توقيت السعودية</div>
+                </div>
+                <div style="font-size: 28px; font-weight: 300; direction: ltr;" id="makkah-time">--:--</div>
+            </div>
+            <div class="card">
+                <div>
+                    <div style="font-size: 20px; font-weight: bold;">لندن</div>
+                    <div style="font-size: 13px; color: var(--text-muted);">توقيت غرينتش</div>
+                </div>
+                <div style="font-size: 28px; font-weight: 300; direction: ltr;" id="london-time">--:--</div>
+            </div>
+        </div>
+
+        <div id="tab-stopwatch" class="tab-pane active">
+            <div style="color: var(--text-muted); font-size: 14px;">ساعة إيقاف مفتوحة (حتى 1000 ساعة)</div>
+            <div class="time-display" id="sw-display">0000:00:00<span class="ms">.00</span></div>
+            <div class="controls">
+                <button class="btn-secondary" id="sw-lap-btn" onclick="recordLap()" disabled>دورة</button>
+                <button class="btn-primary" id="sw-start-btn" onclick="toggleStopwatch()">بدء</button>
+                <button class="btn-success" id="sw-save-btn" onclick="saveStopwatchToTotal()" style="display:none;">حفظ للهدف</button>
+            </div>
+            <div class="laps-list" id="laps-list"></div>
+        </div>
+
+        <div id="tab-timer" class="tab-pane">
+            <div style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">أدخل المدة (حتى 1000 ساعة)</div>
+            <div class="timer-inputs" id="timer-setup">
+                <div class="input-group">
+                    <input type="number" id="in-hours" min="0" max="1000" value="0" placeholder="0000">
+                    <label>ساعة</label>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="in-mins" min="0" max="59" value="25" placeholder="00">
+                    <label>دقيقة</label>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="in-secs" min="0" max="59" value="0" placeholder="00">
+                    <label>ثانية</label>
+                </div>
+            </div>
+            <div class="time-display" id="timer-display" style="display:none;">0000:25:00</div>
+            <div class="controls">
+                <button class="btn-danger" id="tm-reset-btn" onclick="resetTimer()" style="display:none;">إلغاء</button>
+                <button class="btn-primary" id="tm-start-btn" onclick="toggleTimer()">بدء</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item" onclick="switchTab('alarm', this)">المنبه</div>
+        <div class="nav-item" onclick="switchTab('world', this)">الساعة</div>
+        <div class="nav-item active" onclick="switchTab('stopwatch', this)">ساعة الإيقاف</div>
+        <div class="nav-item" onclick="switchTab('timer', this)">المؤقت</div>
+    </div>
+    <script>
+        function playBeep() {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.5);
+        }
+
+        function switchTab(tabName, el) {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            el.classList.add('active');
+        }
+
+        let totalSavedSeconds = parseInt(localStorage.getItem('study_1000h_total') || '0');
+        const TARGET_SECONDS = 1000 * 3600;
+
+        function updateProgressUI() {
+            const h = Math.floor(totalSavedSeconds / 3600);
+            const m = Math.floor((totalSavedSeconds % 3600) / 60);
+            const s = totalSavedSeconds % 60;
+            document.getElementById('total-saved-text').innerText = 
+                `${String(h).padStart(4, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            
+            const pct = Math.min(100, (totalSavedSeconds / TARGET_SECONDS) * 100).toFixed(2);
+            document.getElementById('percent-text').innerText = pct + '%';
+            document.getElementById('progress-fill').style.width = pct + '%';
+        }
+        updateProgressUI();
+
+        function addStudyTime(seconds) {
+            totalSavedSeconds += seconds;
+            localStorage.setItem('study_1000h_total', totalSavedSeconds);
+            updateProgressUI();
+        }
+
+        let swInterval = null;
+        let swElapsedMs = 0;
+        let swRunning = false;
+        let lapCount = 0;
+
+        function formatSwTime(ms) {
+            const totalSec = Math.floor(ms / 1000);
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            const centi = Math.floor((ms % 1000) / 10);
+            return `${String(h).padStart(4, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}<span class="ms">.${String(centi).padStart(2, '0')}</span>`;
+        }
+
+        function toggleStopwatch() {
+            const startBtn = document.getElementById('sw-start-btn');
+            const lapBtn = document.getElementById('sw-lap-btn');
+            const saveBtn = document.getElementById('sw-save-btn');
+
+            if (!swRunning) {
+                swRunning = true;
+                let lastTime = Date.now();
+                startBtn.innerText = 'إيقاف';
+                startBtn.className = 'btn-danger';
+                lapBtn.disabled = false;
+                lapBtn.innerText = 'دورة';
+                saveBtn.style.display = 'none';
+
+                swInterval = setInterval(() => {
+                    const now = Date.now();
+                    swElapsedMs += (now - lastTime);
+                    lastTime = now;
+                    if (swElapsedMs >= TARGET_SECONDS * 1000) {
+                        swElapsedMs = TARGET_SECONDS * 1000;
+                        toggleStopwatch();
+                        alert('مبروك! وصلت إلى 1000 ساعة في الجلسة!');
+                    }
+                    document.getElementById('sw-display').innerHTML = formatSwTime(swElapsedMs);
+                }, 30);
+            } else {
+                swRunning = false;
+                clearInterval(swInterval);
+                startBtn.innerText = 'استئناف';
+                startBtn.className = 'btn-primary';
+                lapBtn.innerText = 'تصفير';
+                if (swElapsedMs >= 1000) saveBtn.style.display = 'inline-block';
+            }
+        }
+
+        function recordLap() {
+            if (swRunning) {
+                lapCount++;
+                const list = document.getElementById('laps-list');
+                const item = document.createElement('div');
+                item.className = 'lap-item';
+                item.innerHTML = `<span>Lap ${lapCount}</span><span>${document.getElementById('sw-display').innerText}</span>`;
+                list.prepend(item);
+            } else {
+                swElapsedMs = 0;
+                lapCount = 0;
+                document.getElementById('sw-display').innerHTML = formatSwTime(0);
+                document.getElementById('laps-list').innerHTML = '';
+                document.getElementById('sw-start-btn').innerText = 'بدء';
+                document.getElementById('sw-lap-btn').disabled = true;
+                document.getElementById('sw-lap-btn').innerText = 'دورة';
+                document.getElementById('sw-save-btn').style.display = 'none';
+            }
+        }
+
+        function saveStopwatchToTotal() {
+            const sec = Math.floor(swElapsedMs / 1000);
+            if (sec > 0) {
+                addStudyTime(sec);
+                alert(`تم إضافة ${Math.floor(sec/60)} دقيقة و ${sec%60} ثانية إلى رصيدك الإجمالي!`);
+                recordLap();
+            }
+        }
+        let tmInterval = null;
+        let tmRemainingSec = 0;
+        let tmInitialSec = 0;
+        let tmRunning = false;
+
+        function formatTimer(sec) {
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            return `${String(h).padStart(4, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function toggleTimer() {
+            const startBtn = document.getElementById('tm-start-btn');
+            const resetBtn = document.getElementById('tm-reset-btn');
+            const setupDiv = document.getElementById('timer-setup');
+            const displayDiv = document.getElementById('timer-display');
+
+            if (!tmRunning) {
+                if (tmRemainingSec === 0) {
+                    let h = Math.min(1000, Math.max(0, parseInt(document.getElementById('in-hours').value) || 0));
+                    let m = Math.min(59, Math.max(0, parseInt(document.getElementById('in-mins').value) || 0));
+                    let s = Math.min(59, Math.max(0, parseInt(document.getElementById('in-secs').value) || 0));
+                    if (h === 1000) { m = 0; s = 0; }
+                    tmRemainingSec = (h * 3600) + (m * 60) + s;
+                    tmInitialSec = tmRemainingSec;
+                }
+                if (tmRemainingSec <= 0) return;
+
+                tmRunning = true;
+                setupDiv.style.display = 'none';
+                displayDiv.style.display = 'block';
+                displayDiv.innerText = formatTimer(tmRemainingSec);
+                resetBtn.style.display = 'inline-block';
+                startBtn.innerText = 'إيقاف مؤقت';
+                startBtn.className = 'btn-danger';
+
+                tmInterval = setInterval(() => {
+                    tmRemainingSec--;
+                    displayDiv.innerText = formatTimer(tmRemainingSec);
+                    if (tmRemainingSec <= 0) {
+                        clearInterval(tmInterval);
+                        tmRunning = false;
+                        playBeep();
+                        addStudyTime(tmInitialSec);
+                        alert('انتهى وقت المؤقت! تم إضافة الساعات إلى رصيد تحدي الـ 1000 ساعة.');
+                        resetTimer();
+                    }
+                }, 1000);
+            } else {
+                tmRunning = false;
+                clearInterval(tmInterval);
+                startBtn.innerText = 'استئناف';
+                startBtn.className = 'btn-primary';
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(tmInterval);
+            tmRunning = false;
+            tmRemainingSec = 0;
+            document.getElementById('timer-setup').style.display = 'flex';
+            document.getElementById('timer-display').style.display = 'none';
+            document.getElementById('tm-reset-btn').style.display = 'none';
+            document.getElementById('tm-start-btn').innerText = 'بدء';
+            document.getElementById('tm-start-btn').className = 'btn-primary';
+        }
+
+        function updateWorldClock() {
+            const now = new Date();
+            const opts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+            document.getElementById('cairo-time').innerText = now.toLocaleTimeString('en-US', { ...opts, timeZone: 'Africa/Cairo' });
+            document.getElementById('cairo-date').innerText = now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+            document.getElementById('makkah-time').innerText = now.toLocaleTimeString('en-US', { ...opts, timeZone: 'Asia/Riyadh' });
+            document.getElementById('london-time').innerText = now.toLocaleTimeString('en-US', { ...opts, timeZone: 'Europe/London' });
+        }
+        setInterval(updateWorldClock, 1000);
+        updateWorldClock();
+
+        let alarms = JSON.parse(localStorage.getItem('study_alarms') || '[]');
+
+        function renderAlarms() {
+            const list = document.getElementById('alarms-list');
+            list.innerHTML = '';
+            alarms.forEach((al, idx) => {
+                list.innerHTML += `
+                    <div class="card">
+                        <div>
+                            <div style="font-size: 28px; font-weight: bold; direction: ltr;">${al.time}</div>
+                            <div style="font-size: 14px; color: var(--text-muted);">${al.label || 'منبه'}</div>
+                        </div>
+                        <button class="delete-btn" onclick="deleteAlarm(${idx})">حذف</button>
+                    </div>
+                `;
+            });
+        }
+        renderAlarms();
+
+        function addAlarm() {
+            const time = document.getElementById('alarm-time').value;
+            const label = document.getElementById('alarm-label').value;
+            if (!time) return alert('اختر وقت المنبه أولاً');
+            alarms.push({ time, label, triggered: false });
+            localStorage.setItem('study_alarms', JSON.stringify(alarms));
+            document.getElementById('alarm-label').value = '';
+            renderAlarms();
+        }
+
+        function deleteAlarm(idx) {
+            alarms.splice(idx, 1);
+            localStorage.setItem('study_alarms', JSON.stringify(alarms));
+            renderAlarms();
+        }
+
+        setInterval(() => {
+            const now = new Date();
+            const currentHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            if (now.getSeconds() === 0) {
+                alarms.forEach(al => {
+                    if (al.time === currentHM) {
+                        playBeep();
+                        alert(`⏰ منبه: ${al.label || 'حان الوقت!'}`);
+                    }
+                });
+            }
+        }, 1000);
+    </script>
+    <!-- كود التطوير الإضافي: قائمة جانبية، نغمات منبه حقيقية، وأكثر من 1000 ساعة -->
+<style>
+    /* 1. تحويل القائمة السفلية إلى قائمة جانبية احترافية تناسب التابلت */
+    body {
+        display: grid !important;
+        grid-template-columns: 210px 1fr;
+        grid-template-rows: auto 1fr;
+        grid-template-areas: 
+            "nav header"
+            "nav main";
+    }
+    .progress-header { grid-area: header; padding: 18px 30px; }
+    .content { grid-area: main; padding: 30px; }
+    
+    .bottom-nav {
+        grid-area: nav;
+        flex-direction: column !important;
+        justify-content: flex-start !important;
+        border-top: none !important;
+        border-left: 1px solid #2c2c2e;
+        padding: 30px 15px !important;
+        gap: 12px;
+        background: #0d0d0d !important;
+    }
+    .nav-item {
+        flex: none !important;
+        text-align: right !important;
+        padding: 16px 20px !important;
+        border-radius: 16px;
+        font-size: 16px !important;
+        transition: 0.2s;
+    }
+    .nav-item:hover { background: #1a1a1c; }
+    .nav-item.active { background: #1e293b !important; color: var(--accent) !important; }
+    .nav-item.active::after {
+        top: 20% !important; bottom: 20% !important; right: 0 !important; left: auto !important;
+        width: 4px !important; height: auto !important;
+    }
+
+    /* 2. تحسين شكل البطاقات والأزرار والمدخلات */
+    .tab-pane { max-width: 600px !important; }
+    .card { padding: 22px 28px !important; border: 1px solid #262629; transition: 0.2s; }
+    .alarm-form { flex-wrap: wrap; background: #121214; padding: 15px; border-radius: 22px; border: 1px solid #262629; }
+    .alarm-form input[type="time"], .alarm-form input[type="text"], #alarm-tone-select {
+        background: #1c1c1e !important; border: 1px solid #333 !important; color: white;
+        padding: 12px 15px; border-radius: 14px; font-size: 15px; outline: none;
+    }
+    .input-group input { width: 115px !important; height: 80px !important; font-size: 34px !important; }
+    .time-display { font-size: 62px !important; }
+</style>
+
+<script>
+    // 1. السماح بأكثر من 1000 ساعة (حتى 99,999 ساعة) وتحديث العناوين
+    const inHours = document.getElementById('in-hours');
+    if (inHours) {
+        inHours.max = 99999;
+        inHours.placeholder = "1000+";
+    }
+    document.querySelectorAll('#tab-stopwatch div, #tab-timer div').forEach(el => {
+        if (el.innerText.includes('حتى 1000 ساعة')) {
+            el.innerText = el.innerText.replace('حتى 1000 ساعة', 'أكثر من 1000 ساعة (مفتوح)');
+        }
+    });
+
+    // تخطي حد الـ 1000 ساعة في المؤقت التنازلي
+    toggleTimer = function() {
+        const startBtn = document.getElementById('tm-start-btn');
+        const resetBtn = document.getElementById('tm-reset-btn');
+        const setupDiv = document.getElementById('timer-setup');
+        const displayDiv = document.getElementById('timer-display');
+
+        if (!tmRunning) {
+            if (tmRemainingSec === 0) {
+                let h = Math.max(0, parseInt(document.getElementById('in-hours').value) || 0);
+                let m = Math.min(59, Math.max(0, parseInt(document.getElementById('in-mins').value) || 0));
+                let s = Math.min(59, Math.max(0, parseInt(document.getElementById('in-secs').value) || 0));
+                tmRemainingSec = (h * 3600) + (m * 60) + s;
+                tmInitialSec = tmRemainingSec;
+            }
+            if (tmRemainingSec <= 0) return;
+
+            tmRunning = true;
+            setupDiv.style.display = 'none';
+            displayDiv.style.display = 'block';
+            displayDiv.innerText = formatTimer(tmRemainingSec);
+            resetBtn.style.display = 'inline-block';
+            startBtn.innerText = 'إيقاف مؤقت';
+            startBtn.className = 'btn-danger';
+
+            tmInterval = setInterval(() => {
+                tmRemainingSec--;
+                displayDiv.innerText = formatTimer(tmRemainingSec);
+                if (tmRemainingSec <= 0) {
+                    clearInterval(tmInterval);
+                    tmRunning = false;
+                    playBeep();
+                    addStudyTime(tmInitialSec);
+                    alert('🎉 انتهى وقت المؤقت! تم إضافة الساعات لرصيدك.');
+                    resetTimer();
+                }
+            }, 1000);
+        } else {
+            tmRunning = false;
+            clearInterval(tmInterval);
+            startBtn.innerText = 'استئناف';
+            startBtn.className = 'btn-primary';
+        }
+    };
+
+    // 2. إضافة قائمة اختيار نغمات منبه حقيقية وتجربتها
+    const alarmForm = document.querySelector('.alarm-form');
+    if (alarmForm) {
+        const toneSelect = document.createElement('select');
+        toneSelect.id = 'alarm-tone-select';
+        toneSelect.innerHTML = `
+            <option value="samsung">نغمة سامسونج الهادئة</option>
+            <option value="digital">منبه رقمي سريع</option>
+            <option value="chime">أجراس الصباح</option>
+            <option value="urgent">تنبيه قوي للمذاكرة</option>
+        `;
+        const testBtn = document.createElement('button');
+        testBtn.type = 'button';
+        testBtn.className = 'btn-secondary';
+        testBtn.style.padding = '12px 16px';
+        testBtn.style.fontSize = '14px';
+        testBtn.innerText = '🔊 تجربة';
+        testBtn.onclick = () => playBeep();
+
+        alarmForm.insertBefore(toneSelect, alarmForm.lastElementChild);
+        alarmForm.insertBefore(testBtn, alarmForm.lastElementChild);
+    }
+
+    // 3. توليد نغمات حقيقية متعددة النوتات الموسيقية بدون الحاجة لإنترنت
+    playBeep = function() {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const tone = document.getElementById('alarm-tone-select')?.value || 'samsung';
+        const melodies = {
+            samsung: [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50],
+            digital:,
+            chime:   [659.25, 587.33, 523.25, 587.33, 659.25, 659.25, 659.25],
+            urgent:  [987.77, 783.99, 987.77, 783.99, 987.77, 783.99]
+        };
+        const notes = melodies[tone] || melodies.samsung;
+        notes.forEach((freq, i) => {
+            if (freq === 0) return;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = tone === 'digital' ? 'square' : 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.25);
+            gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.25 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.25);
+            osc.stop(ctx.currentTime + i * 0.25 + 0.23);
+        });
+    };
+</script>
+<!-- كود التطوير الثاني - الجزء 1 من 2 -->
+<style>
+    .custom-time-picker {
+        display: flex; align-items: center; gap: 6px;
+        background: #1c1c1e; border: 1px solid #333;
+        padding: 8px 14px; border-radius: 14px; direction: ltr;
+    }
+    .custom-time-picker select {
+        background: transparent; color: white; border: none;
+        font-size: 20px; font-weight: bold; outline: none; cursor: pointer;
+    }
+    .custom-time-picker select option { background: #1c1c1e; color: white; }
+
+    .stats-grid {
+        display: grid; grid-template-columns: repeat(2, 1fr);
+        gap: 15px; width: 100%; margin-bottom: 20px;
+    }
+    .stat-box {
+        background: #171717; border: 1px solid #262629;
+        padding: 20px; border-radius: 20px; text-align: center;
+    }
+    .stat-num { font-size: 30px; font-weight: bold; color: var(--accent); margin: 8px 0; direction: ltr; }
+    .stat-label { font-size: 13px; color: var(--text-muted); }
+
+    .todo-item {
+        background: #171717; border: 1px solid #262629; width: 100%;
+        padding: 16px 20px; border-radius: 16px; margin-bottom: 10px;
+        display: flex; align-items: center; justify-content: space-between;
+        transition: 0.2s;
+    }
+    .todo-left { display: flex; align-items: center; gap: 14px; cursor: pointer; flex: 1; }
+    .check-circle {
+        width: 26px; height: 26px; border-radius: 50%;
+        border: 2px solid var(--accent); display: flex;
+        align-items: center; justify-content: center;
+        color: transparent; font-weight: bold; transition: 0.2s; flex-shrink: 0;
+    }
+    .todo-item.done .check-circle { background: var(--success); border-color: var(--success); color: black; }
+    .todo-item.done .todo-text { text-decoration: line-through; color: var(--text-muted); }
+    .todo-text { font-size: 16px; }
+</style>
+
+<script>
+    const oldTimeInput = document.getElementById('alarm-time');
+    if (oldTimeInput) {
+        oldTimeInput.style.display = 'none';
+        const picker = document.createElement('div');
+        picker.className = 'custom-time-picker';
+        
+        let hOpts = '', mOpts = '';
+        for (let i = 1; i <= 12; i++) hOpts += `<option value="${i}">${String(i).padStart(2,'0')}</option>`;
+        for (let i = 0; i < 60; i++) mOpts += `<option value="${i}">${String(i).padStart(2,'0')}</option>`;
+        
+        picker.innerHTML = `
+            <select id="pick-h">${hOpts}</select>
+            <span style="color:var(--accent); font-weight:bold;">:</span>
+            <select id="pick-m">${mOpts}</select>
+            <select id="pick-ampm" style="font-size:15px; color:var(--accent);">
+                <option value="AM">ص</option>
+                <option value="PM">م</option>
+            </select>
+        `;
+        oldTimeInput.parentNode.insertBefore(picker, oldTimeInput);
+
+        const syncTime = () => {
+            let h = parseInt(document.getElementById('pick-h').value);
+            const m = String(document.getElementById('pick-m').value).padStart(2, '0');
+            const ampm = document.getElementById('pick-ampm').value;
+            if (ampm === 'PM' && h !== 12) h += 12;
+            if (ampm === 'AM' && h === 12) h = 0;
+            oldTimeInput.value = `${String(h).padStart(2, '0')}:${m}`;
+        };
+        picker.addEventListener('change', syncTime);
+        syncTime();
+    }
+
+    const nav = document.querySelector('.bottom-nav');
+    const content = document.querySelector('.content');
+
+    nav.innerHTML += `
+        <div class="nav-item" onclick="switchTab('achievements', this); refreshAchievements();">🏆 إنجازاتي</div>
+        <div class="nav-item" onclick="switchTab('todos', this)">✅ المطلوب إنجازه</div>
+        <div class="nav-item" onclick="toggleFullScreen()" style="margin-top:auto; color:var(--accent); border:1px solid #2c2c2e;">⛶ وضع التركيز</div>
+    `;
+
+    const achPane = document.createElement('div');
+    achPane.id = 'tab-achievements';
+    achPane.className = 'tab-pane';
+    achPane.innerHTML = `
+        <div style="font-size:20px; font-weight:bold; margin-bottom:20px;">ملخص إنجازاتك في المذاكرة</div>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">إجمالي الساعات المنجزة</div>
+                <div class="stat-num" id="ach-hours">0</div>
+                <div class="stat-label" id="ach-exact">0000:00:00</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">المتبقي للهدف</div>
+                <div class="stat-num" id="ach-rem" style="color:var(--success);">1000</div>
+                <div class="stat-label">ساعة متبقية</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">يعادل أيام مذاكرة (8س/يوم)</div>
+                <div class="stat-num" id="ach-days">0</div>
+                <div class="stat-label">يوم عمل فعلي</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">الرتبة الحالية</div>
+                <div class="stat-num" id="ach-rank" style="font-size:22px; color:#ffd60a;">مبتدئ</div>
+                <div class="stat-label">تتطور كل 100 ساعة</div>
+            </div>
+        </div>
+        <div class="card" style="flex-direction:column; gap:12px;">
+            <div style="font-size:15px; color:var(--text-muted);">إضافة ساعات سابقة يدوياً أو تعديل الهدف:</div>
+            <div style="display:flex; gap:10px; width:100%; flex-wrap:wrap;">
+                <input type="number" id="manual-add-h" placeholder="عدد الساعات" style="flex:1; background:#1c1c1e; border:1px solid #333; color:white; padding:12px; border-radius:12px;">
+                <button class="btn-primary" style="padding:12px 20px; font-size:15px;" onclick="addManualHours()">+ إضافة لرصيدي</button>
+                <button class="btn-secondary" style="padding:12px 20px; font-size:15px;" onclick="changeGoalHours()">تغيير الهدف</button>
+            </div>
+        </div>
+    `;
+    content.appendChild(achPane);
+
+    const todoPane = document.createElement('div');
+    todoPane.id = 'tab-todos';
+    todoPane.className = 'tab-pane';
+    todoPane.innerHTML = `
+        <div style="font-size:20px; font-weight:bold; margin-bottom:15px;">المطلوب إنجازه في المذاكرة</div>
+        <div class="alarm-form">
+            <input type="text" id="todo-input" placeholder="اكتب الدرس أو المهمة المطلوبة..." style="flex:1;">
+            <button class="btn-primary" style="padding:12px 24px;" onclick="addTodo()">إضافة</button>
+        </div>
+        <div id="todos-list" style="width:100%; max-height:350px; overflow-y:auto;"></div>
+    `;
+    content.appendChild(todoPane);
+<!-- كود التطوير الثاني - الجزء 2 من 2 -->
+    let customTargetHours = parseInt(localStorage.getItem('study_target_hours') || '1000');
+
+    function refreshAchievements() {
+        const hrs = (totalSavedSeconds / 3600);
+        const rem = Math.max(0, customTargetHours - hrs);
+        document.getElementById('ach-hours').innerText = hrs.toFixed(1);
+        document.getElementById('ach-exact').innerText = document.getElementById('total-saved-text').innerText;
+        document.getElementById('ach-rem').innerText = rem.toFixed(1);
+        document.getElementById('ach-days').innerText = (hrs / 8).toFixed(1);
+
+        const ranks = ['مبتدئ 🌱', 'مثابر 🔥', 'مقاتل ⚡', 'متفوق 🌟', 'أسطورة 👑', 'عالم 🎓'];
+        const rankIdx = Math.min(ranks.length - 1, Math.floor(hrs / 100));
+        document.getElementById('ach-rank').innerText = ranks[rankIdx];
+    }
+
+    updateProgressUI = function() {
+        const h = Math.floor(totalSavedSeconds / 3600);
+        const m = Math.floor((totalSavedSeconds % 3600) / 60);
+        const s = totalSavedSeconds % 60;
+        document.getElementById('total-saved-text').innerText = 
+            `${String(h).padStart(4, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        
+        const targetSec = customTargetHours * 3600;
+        const pct = Math.min(100, (totalSavedSeconds / targetSec) * 100).toFixed(2);
+        document.querySelector('.progress-info span:last-child').innerHTML = 
+            `الهدف: ${customTargetHours} ساعة (<span id="percent-text">${pct}%</span>)`;
+        document.getElementById('progress-fill').style.width = pct + '%';
+        refreshAchievements();
+    };
+    updateProgressUI();
+
+    function addManualHours() {
+        const val = parseFloat(document.getElementById('manual-add-h').value);
+        if (!val || val <= 0) return alert('اكتب عدد ساعات صحيح');
+        addStudyTime(Math.round(val * 3600));
+        document.getElementById('manual-add-h').value = '';
+        alert(`تم إضافة ${val} ساعة إلى إنجازاتك!`);
+    }
+
+    function changeGoalHours() {
+        const newGoal = prompt('أدخل الهدف الجديد بالساعات (مثلاً 1000 أو 2000 أو 5000):', customTargetHours);
+        if (newGoal && parseInt(newGoal) > 0) {
+            customTargetHours = parseInt(newGoal);
+            localStorage.setItem('study_target_hours', customTargetHours);
+            updateProgressUI();
+        }
+    }
+
+    let todos = JSON.parse(localStorage.getItem('study_todos') || '[]');
+
+    function renderTodos() {
+        const list = document.getElementById('todos-list');
+        if (!list) return;
+        list.innerHTML = '';
+        todos.forEach((t, i) => {
+            list.innerHTML += `
+                <div class="todo-item ${t.done ? 'done' : ''}">
+                    <div class="todo-left" onclick="toggleTodo(${i})">
+                        <div class="check-circle">✓</div>
+                        <div class="todo-text">${t.text}</div>
+                    </div>
+                    <button class="delete-btn" onclick="deleteTodo(${i})">حذف</button>
+                </div>
+            `;
+        });
+    }
+    renderTodos();
+
+    function addTodo() {
+        const inp = document.getElementById('todo-input');
+        if (!inp.value.trim()) return;
+        todos.unshift({ text: inp.value.trim(), done: false });
+        localStorage.setItem('study_todos', JSON.stringify(todos));
+        inp.value = '';
+        renderTodos();
+    }
+
+    function toggleTodo(i) {
+        todos[i].done = !todos[i].done;
+        localStorage.setItem('study_todos', JSON.stringify(todos));
+        renderTodos();
+    }
+
+    function deleteTodo(i) {
+        todos.splice(i, 1);
+        localStorage.setItem('study_todos', JSON.stringify(todos));
+        renderTodos();
+    }
+
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+</script>
+<!-- كود التطوير الثالث - الجزء 1 من 2 -->
+<style>
+    .preset-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px; }
+    .preset-btn {
+        background: #1c1c1e; border: 1px solid #333; color: var(--accent);
+        padding: 8px 16px; border-radius: 20px; font-size: 14px; cursor: pointer;
+    }
+    .preset-btn:hover { background: #262629; }
+    .log-item {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 12px 16px; background: #1c1c1e; border-radius: 12px;
+        margin-bottom: 8px; font-size: 14px;
+    }
+    .streak-badge {
+        background: linear-gradient(135deg, #ff9f0a, #ff375f);
+        color: white; padding: 6px 14px; border-radius: 20px;
+        font-weight: bold; font-size: 14px; display: inline-block; margin-bottom: 15px;
+    }
+</style>
+
+<script>
+    // 1. ميزة منع انطفاء الشاشة (Wake Lock) أثناء تشغيل المؤقت أو ساعة الإيقاف
+    let wakeLock = null;
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator && !wakeLock) {
+                wakeLock = await navigator.wakeLock.request('screen');
+            }
+        } catch (err) {}
+    }
+    function releaseWakeLock() {
+        if (wakeLock) {
+            wakeLock.release().then(() => { wakeLock = null; }).catch(() => {});
+        }
+    }
+    setInterval(() => {
+        if ((typeof swRunning !== 'undefined' && swRunning) || (typeof tmRunning !== 'undefined' && tmRunning)) {
+            requestWakeLock();
+        } else {
+            releaseWakeLock();
+        }
+    }, 3000);
+
+    // 2. أزرار المؤقت السريعة (25د، 50د، ساعتين)
+    const timerSetup = document.getElementById('timer-setup');
+    if (timerSetup) {
+        const presets = document.createElement('div');
+        presets.className = 'preset-row';
+        presets.innerHTML = `
+            <button type="button" class="preset-btn" onclick="setQuickTimer(0,25)">🍅 25 دقيقة</button>
+            <button type="button" class="preset-btn" onclick="setQuickTimer(0,50)">⚡ 50 دقيقة</button>
+            <button type="button" class="preset-btn" onclick="setQuickTimer(2,0)">🔥 ساعتين</button>
+        `;
+        timerSetup.parentNode.insertBefore(presets, timerSetup);
+    }
+    function setQuickTimer(h, m) {
+        document.getElementById('in-hours').value = h;
+        document.getElementById('in-mins').value = m;
+        document.getElementById('in-secs').value = 0;
+    }
+
+    // 3. أزرار النسخ الاحتياطي والاستعادة داخل قسم "إنجازاتي"
+    const achTab = document.getElementById('tab-achievements');
+    if (achTab) {
+        const backupCard = document.createElement('div');
+        backupCard.className = 'card';
+        backupCard.style.flexDirection = 'column';
+        backupCard.style.gap = '10px';
+        backupCard.innerHTML = `
+            <div style="font-size:15px; color:var(--text-muted);">النسخ الاحتياطي ونقل البيانات:</div>
+            <div style="display:flex; gap:10px; width:100%;">
+                <button class="btn-secondary" style="flex:1; padding:12px; font-size:14px;" onclick="exportBackup()">📤 نسخ احتياطي</button>
+                <button class="btn-secondary" style="flex:1; padding:12px; font-size:14px;" onclick="importBackup()">📥 استعادة البيانات</button>
+            </div>
+        `;
+        achTab.appendChild(backupCard);
+    }
+
+    function exportBackup() {
+        const data = {
+            total: localStorage.getItem('study_1000h_total') || '0',
+            target: localStorage.getItem('study_target_hours') || '1000',
+            todos: localStorage.getItem('study_todos') || '[]',
+            logs: localStorage.getItem('study_logs') || '[]'
+        };
+        const code = btoa(encodeURIComponent(JSON.stringify(data)));
+        prompt('انسخ هذا الكود واحفظه في مكان آمن (الملاحظات أو واتساب):', code);
+    }
+
+    function importBackup() {
+        const code = prompt('الصق كود النسخ الاحتياطي هنا لاستعادة ساعاتك ومهامك:');
+        if (!code) return;
+        try {
+            const data = JSON.parse(decodeURIComponent(atob(code.trim())));
+            localStorage.setItem('study_1000h_total', data.total);
+            localStorage.setItem('study_target_hours', data.target);
+            localStorage.setItem('study_todos', data.todos);
+            localStorage.setItem('study_logs', data.logs);
+            alert('✅ تم استعادة جميع بياناتك بنجاح! سيتم تحديث الصفحة.');
+            location.reload();
+        } catch (e) {
+            alert('❌ الكود غير صحيح، تأكد من نسخه بالكامل.');
+        }
+    }
+<!-- الجزء 1 من 3: سجل الجلسات اليومي وسلسلة الأيام (Streak) -->
+    let studyLogs = JSON.parse(localStorage.getItem('study_logs') || '[]');
+
+    const origAddStudyTime = addStudyTime;
+    addStudyTime = function(seconds) {
+        origAddStudyTime(seconds);
+        if (seconds >= 60) {
+            const today = new Date().toLocaleDateString('en-CA');
+            studyLogs.unshift({
+                date: today,
+                displayDate: new Date().toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' }),
+                seconds: seconds
+            });
+            if (studyLogs.length > 50) studyLogs.pop();
+            localStorage.setItem('study_logs', JSON.stringify(studyLogs));
+        }
+        renderLogsAndStreak();
+    };
+
+    function calculateStreak() {
+        if (!studyLogs.length) return 0;
+        const uniqueDates = [...new Set(studyLogs.map(l => l.date))].sort().reverse();
+        const today = new Date().toLocaleDateString('en-CA');
+        const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('en-CA');
+        
+        if (uniqueDates[0] !== today && uniqueDates[0] !== yesterday) return 0;
+        let streak = 1;
+        for (let i = 0; i < uniqueDates.length - 1; i++) {
+            const d1 = new Date(uniqueDates[i]);
+            const d2 = new Date(uniqueDates[i + 1]);
+            if (Math.round((d1 - d2) / 86400000) === 1) streak++;
+            else break;
+        }
+        return streak;
+    }
+
+    const achContainer = document.getElementById('tab-achievements');
+    if (achContainer) {
+        const streakDiv = document.createElement('div');
+        streakDiv.id = 'streak-container';
+        achContainer.insertBefore(streakDiv, achContainer.children[1]);
+
+        const logCard = document.createElement('div');
+        logCard.className = 'card';
+        logCard.style.flexDirection = 'column';
+        logCard.style.alignItems = 'stretch';
+        logCard.innerHTML = `
+            <div style="font-size:15px; color:var(--text-muted); margin-bottom:10px;">📅 سجل آخر الجلسات المحفوظة:</div>
+            <div id="logs-list" style="max-height:180px; overflow-y:auto;"></div>
+        `;
+        achContainer.appendChild(logCard);
+    }
+
+    function renderLogsAndStreak() {
+        const sCont = document.getElementById('streak-container');
+        if (sCont) {
+            const st = calculateStreak();
+            sCont.innerHTML = `<div class="streak-badge">🔥 سلسلة الالتزام: ${st} ${st === 1 ? 'يوم' : 'أيام'} متتالية</div>`;
+        }
+        const lList = document.getElementById('logs-list');
+        if (lList) {
+            lList.innerHTML = studyLogs.length ? '' : '<div style="color:#666; font-size:13px;">لا توجد جلسات مسجلة بعد</div>';
+            studyLogs.slice(0, 15).forEach(l => {
+                const mins = Math.round(l.seconds / 60);
+                lList.innerHTML += `
+                    <div class="log-item">
+                        <span>${l.displayDate}</span>
+                        <span style="color:var(--success); font-weight:bold;">+${mins} دقيقة</span>
+                    </div>
+                `;
+            });
+        }
+    }
+    renderLogsAndStreak();
+</script>
+<!-- التطوير الشامل - الجزء 1 من 3 -->
+<style>
+    /* 1. جعل القائمة متجاوبة تلقائياً: جانبية للتابلت وسفلية للهاتف */
+    @media (max-width: 768px) {
+        body {
+            grid-template-columns: 1fr !important;
+            grid-template-rows: auto 1fr auto !important;
+            grid-template-areas: "header" "main" "nav" !important;
+        }
+        .bottom-nav {
+            flex-direction: row !important;
+            overflow-x: auto;
+            border-left: none !important;
+            border-top: 1px solid #2c2c2e !important;
+            padding: 8px 10px 16px 10px !important;
+            gap: 6px !important;
+        }
+        .nav-item {
+            padding: 10px 12px !important;
+            font-size: 13px !important;
+            white-space: nowrap;
+            text-align: center !important;
+        }
+        .nav-item.active::after {
+            top: auto !important; bottom: 0 !important;
+            left: 20% !important; right: 20% !important;
+            width: auto !important; height: 3px !important;
+        }
+        .time-display { font-size: 42px !important; }
+        .stats-grid { grid-template-columns: 1fr !important; }
+    }
+
+    /* 2. تنسيق أزرار الثيمات والأصوات والامتحانات */
+    .theme-dots { display: flex; gap: 10px; align-items: center; }
+    .theme-dot { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid #444; }
+    .sound-pill {
+        background: #1c1c1e; border: 1px solid #333; color: white;
+        padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer;
+    }
+    .sound-pill.active { background: var(--accent); border-color: var(--accent); }
+    .exam-card {
+        background: linear-gradient(135deg, #1c1c1e, #121214);
+        border: 1px solid #333; border-right: 4px solid var(--danger);
+        padding: 16px 20px; border-radius: 16px; width: 100%;
+        display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    }
+    .days-badge {
+        background: rgba(255, 69, 58, 0.15); color: var(--danger);
+        padding: 8px 14px; border-radius: 12px; font-weight: bold; font-size: 16px;
+    }
+</style>
+
+<script>
+    // 1. مولد أصوات التركيز الخلفية (مطر وضوضاء بنية بدون إنترنت)
+    let noiseCtx = null, noiseNode = null, currentSound = 'off';
+
+    function toggleFocusSound(type, btn) {
+        document.querySelectorAll('.sound-pill').forEach(b => b.classList.remove('active'));
+        if (noiseNode) { try { noiseNode.stop(); noiseNode.disconnect(); } catch(e){} noiseNode = null; }
+        
+        if (currentSound === type || type === 'off') {
+            currentSound = 'off';
+            return;
+        }
+        currentSound = type;
+        if (btn) btn.classList.add('active');
+
+        noiseCtx = noiseCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const bufferSize = noiseCtx.sampleRate * 2;
+        const buffer = noiseCtx.createBuffer(1, bufferSize, noiseCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+
+        for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            if (type === 'brown') {
+                data[i] = (lastOut + (0.02 * white)) / 1.02;
+                lastOut = data[i];
+                data[i] *= 2.5;
+            } else {
+                data[i] = white * 0.15;
+            }
+        }
+        noiseNode = noiseCtx.createBufferSource();
+        noiseNode.buffer = buffer;
+        noiseNode.loop = true;
+
+        const filter = noiseCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = type === 'rain' ? 800 : 350;
+
+        noiseNode.connect(filter);
+        filter.connect(noiseCtx.destination);
+        noiseNode.start();
+    }
+
+    // إضافة شريط أصوات التركيز داخل تبويب المؤقت وساعة الإيقاف
+    const soundBarHTML = `
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:15px;">
+            <button type="button" class="sound-pill" onclick="toggleFocusSound('rain', this)">🌧️ صوت مطر</button>
+            <button type="button" class="sound-pill" onclick="toggleFocusSound('brown', this)">🌊 ضوضاء عميقة</button>
+            <button type="button" class="sound-pill" onclick="toggleFocusSound('off', this)">🔇 إيقاف الصوت</button>
+        </div>
+    `;
+    document.getElementById('tab-timer')?.insertAdjacentHTML('beforeend', soundBarHTML);
+    document.getElementById('tab-stopwatch')?.insertAdjacentHTML('beforeend', soundBarHTML);
+<!-- التطوير الشامل - الجزء 2 من 3 -->
+    // 2. إضافة تبويب "الامتحانات" للقائمة الجانبية والسفلية
+    const navBar = document.querySelector('.bottom-nav');
+    const mainContent = document.querySelector('.content');
+
+    const examNavBtn = document.createElement('div');
+    examNavBtn.className = 'nav-item';
+    examNavBtn.innerText = '📅 الامتحانات';
+    examNavBtn.onclick = function() { switchTab('exams', this); };
+    navBar.insertBefore(examNavBtn, navBar.lastElementChild);
+
+    const examPane = document.createElement('div');
+    examPane.id = 'tab-exams';
+    examPane.className = 'tab-pane';
+    examPane.innerHTML = `
+        <div style="font-size:20px; font-weight:bold; margin-bottom:15px;">العد التنازلي للامتحانات</div>
+        <div class="alarm-form">
+            <input type="text" id="exam-name" placeholder="اسم المادة أو الامتحان..." style="flex:1.5;">
+            <input type="date" id="exam-date" style="flex:1; background:#1c1c1e; border:1px solid #333; color:white; padding:12px; border-radius:14px; color-scheme:dark;">
+            <button class="btn-primary" style="padding:12px 20px;" onclick="addExam()">+</button>
+        </div>
+        <div id="exams-list" style="width:100%; max-height:360px; overflow-y:auto;"></div>
+    `;
+    mainContent.appendChild(examPane);
+
+    let exams = JSON.parse(localStorage.getItem('study_exams') || '[]');
+
+    function renderExams() {
+        const list = document.getElementById('exams-list');
+        if (!list) return;
+        list.innerHTML = exams.length ? '' : '<div style="color:#666; text-align:center;">أضف مواعيد امتحاناتك لمتابعة الأيام المتبقية</div>';
+        const now = new Date();
+        now.setHours(0,0,0,0);
+
+        exams.sort((a, b) => new Date(a.date) - new Date(b.date)).forEach((ex, idx) => {
+            const target = new Date(ex.date);
+            const diffDays = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+            const statusText = diffDays > 0 ? `باقي ${diffDays} يوم` : (diffDays === 0 ? 'اليوم!' : 'انتهى');
+            list.innerHTML += `
+                <div class="exam-card">
+                    <div>
+                        <div style="font-size:18px; font-weight:bold;">${ex.name}</div>
+                        <div style="font-size:13px; color:var(--text-muted); margin-top:4px;">${ex.date}</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div class="days-badge">${statusText}</div>
+                        <button class="delete-btn" onclick="deleteExam(${idx})">حذف</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+    renderExams();
+
+    function addExam() {
+        const name = document.getElementById('exam-name').value.trim();
+        const date = document.getElementById('exam-date').value;
+        if (!name || !date) return alert('اكتب اسم المادة واختر تاريخ الامتحان');
+        exams.push({ name, date });
+        localStorage.setItem('study_exams', JSON.stringify(exams));
+        document.getElementById('exam-name').value = '';
+        renderExams();
+    }
+
+    function deleteExam(idx) {
+        exams.splice(idx, 1);
+        localStorage.setItem('study_exams', JSON.stringify(exams));
+        renderExams();
+    }
+
+    // 3. حاسبة خطة الإنجاز (متى سأصل لـ 1000 ساعة؟) داخل تبويب "إنجازاتي"
+    const achSection = document.getElementById('tab-achievements');
+    if (achSection) {
+        const plannerCard = document.createElement('div');
+        plannerCard.className = 'card';
+        plannerCard.style.flexDirection = 'column';
+        plannerCard.style.gap = '10px';
+        plannerCard.innerHTML = `
+            <div style="font-size:15px; color:var(--text-muted);">🎯 حاسبة خطة الوصول للهدف:</div>
+            <div style="display:flex; gap:10px; width:100%; align-items:center;">
+                <input type="number" id="daily-plan-h" value="4" min="1" max="24" style="width:80px; background:#1c1c1e; border:1px solid #333; color:white; padding:10px; border-radius:12px; text-align:center;">
+                <span style="font-size:14px;">ساعات يومياً</span>
+                <button class="btn-primary" style="padding:10px 18px; font-size:14px; margin-right:auto;" onclick="calcFinishDate()">احسب التاريخ</button>
+            </div>
+            <div id="plan-result" style="font-size:14px; color:var(--success); font-weight:bold; margin-top:4px;"></div>
+        `;
+        achSection.insertBefore(plannerCard, achSection.children[2]);
+    }
+
+    function calcFinishDate() {
+        const daily = parseFloat(document.getElementById('daily-plan-h').value);
+        if (!daily || daily <= 0) return;
+        const remHours = Math.max(0, customTargetHours - (totalSavedSeconds / 3600));
+        const daysNeeded = Math.ceil(remHours / daily);
+        const finishDate = new Date(Date.now() + daysNeeded * 86400000);
+        const dateStr = finishDate.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        document.getElementById('plan-result').innerText = 
+            daysNeeded === 0 ? '🎉 لقد حققت الهدف بالفعل!' : `ستصل لهدفك بعد ${daysNeeded} يوم (بتاريخ: ${dateStr})`;
+    }
+<!-- التطوير الشامل - الجزء 3 من 3 (الأخير) -->
+    // 4. إضافة تبويب "🏫 جروب المدرسة" والمنافسة بين الطلاب
+    const schoolNavBtn = document.createElement('div');
+    schoolNavBtn.className = 'nav-item';
+    schoolNavBtn.innerText = '🏫 جروب المدرسة';
+    schoolNavBtn.onclick = function() { switchTab('school', this); renderSchoolBoard(); };
+    navBar.insertBefore(schoolNavBtn, navBar.lastElementChild);
+
+    const schoolPane = document.createElement('div');
+    schoolPane.id = 'tab-school';
+    schoolPane.className = 'tab-pane';
+    schoolPane.innerHTML = `
+        <div style="font-size:20px; font-weight:bold; margin-bottom:15px;">تحدي وجروب المدرسة 🏆</div>
+        <div class="card" style="flex-direction:column; gap:10px;">
+            <div style="display:flex; gap:10px; width:100%; flex-wrap:wrap;">
+                <input type="text" id="st-name" placeholder="اسمك بالكامل" style="flex:1; background:#1c1c1e; border:1px solid #333; color:white; padding:12px; border-radius:12px;">
+                <input type="text" id="st-school" placeholder="اسم مدرستك / كليتك" style="flex:1; background:#1c1c1e; border:1px solid #333; color:white; padding:12px; border-radius:12px;">
+            </div>
+            <div style="display:flex; gap:10px; width:100%; flex-wrap:wrap;">
+                <button class="btn-primary" style="flex:1; padding:10px; font-size:14px;" onclick="saveStudentProfile()">💾 حفظ بياناتي</button>
+                <button class="btn-success" style="flex:1; padding:10px; font-size:14px;" onclick="copyMySchoolCode()">📤 نسخ كودي للجروب</button>
+                <button class="btn-secondary" style="flex:1; padding:10px; font-size:14px;" onclick="addClassmateCode()">➕ إضافة زميل</button>
+            </div>
+        </div>
+        <div id="school-stats-banner" style="width:100%; text-align:center; color:var(--accent); font-weight:bold; margin-bottom:10px; font-size:15px;"></div>
+        <div id="school-leaderboard" style="width:100%; max-height:280px; overflow-y:auto;"></div>
+    `;
+    mainContent.appendChild(schoolPane);
+
+    let studentProfile = JSON.parse(localStorage.getItem('study_profile') || '{"name":"طالب مجتهد","school":"مدرستي"}');
+    let classmates = JSON.parse(localStorage.getItem('study_classmates') || '[]');
+
+    document.getElementById('st-name').value = studentProfile.name;
+    document.getElementById('st-school').value = studentProfile.school;
+
+    function saveStudentProfile() {
+        const name = document.getElementById('st-name').value.trim() || 'طالب مجتهد';
+        const school = document.getElementById('st-school').value.trim() || 'مدرستي';
+        studentProfile = { name, school };
+        localStorage.setItem('study_profile', JSON.stringify(studentProfile));
+        renderSchoolBoard();
+        alert('✅ تم حفظ اسمك ومدرستك بنجاح!');
+    }
+
+    function copyMySchoolCode() {
+        saveStudentProfile();
+        const payload = {
+            n: studentProfile.name,
+            s: studentProfile.school,
+            sec: totalSavedSeconds,
+            st: typeof calculateStreak === 'function' ? calculateStreak() : 0
+        };
+        const code = 'SCH_' + btoa(encodeURIComponent(JSON.stringify(payload)));
+        prompt('انسخ هذا الكود وأرسله في جروب مدرستك على واتساب ليتنافس معك زملاؤك:', code);
+    }
+
+    function addClassmateCode() {
+        const raw = prompt('الصق كود زميلك (يبدأ بـ SCH_) لإضافته أو تحديث ساعاته في جروب المدرسة:');
+        if (!raw || !raw.trim().startsWith('SCH_')) return alert('❌ كود غير صحيح! تأكد أن الكود يبدأ بـ SCH_');
+        try {
+            const data = JSON.parse(decodeURIComponent(atob(raw.trim().slice(4))));
+            if (data.s.trim() !== studentProfile.school.trim()) {
+                if (!confirm(`تنبيه: هذا الطالب مسجل في مدرسة (${data.s}) وليس (${studentProfile.school}). هل تريد إضافته للمنافسة؟`)) return;
+            }
+            const existingIdx = classmates.findIndex(c => c.n === data.n && c.s === data.s);
+            if (existingIdx > -1) classmates[existingIdx] = data;
+            else classmates.push(data);
+            localStorage.setItem('study_classmates', JSON.stringify(classmates));
+            renderSchoolBoard();
+            alert(`🔥 تم تحديث ترتيب (${data.n}) في لوحة المنافسة!`);
+        } catch(e) {
+            alert('❌ حدث خطأ في قراءة الكود.');
+        }
+    }
+
+    function renderSchoolBoard() {
+        const board = document.getElementById('school-leaderboard');
+        const banner = document.getElementById('school-stats-banner');
+        if (!board) return;
+
+        const me = {
+            n: studentProfile.name + ' (أنت)',
+            s: studentProfile.school,
+            sec: totalSavedSeconds,
+            st: typeof calculateStreak === 'function' ? calculateStreak() : 0,
+            isMe: true
+        };
+        const all = [me, ...classmates].sort((a, b) => b.sec - a.sec);
+        const totalSchoolHrs = (all.reduce((sum, item) => sum + item.sec, 0) / 3600).toFixed(1);
+
+        banner.innerText = `🏫 مدرسة: ${studentProfile.school} | إجمالي ساعات الجروب: ${totalSchoolHrs} ساعة`;
+        board.innerHTML = '';
+
+        all.forEach((student, idx) => {
+            const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+            const hrs = (student.sec / 3600).toFixed(1);
+            board.innerHTML += `
+                <div class="card" style="padding:14px 20px; margin-bottom:10px; border-color:${student.isMe ? 'var(--accent)' : '#262629'};">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <span style="font-size:22px;">${medal}</span>
+                        <div>
+                            <div style="font-weight:bold; font-size:16px;">${student.n}</div>
+                            <div style="font-size:12px; color:var(--text-muted);">🏫 ${student.s} • 🔥 ${student.st} يوم</div>
+                        </div>
+                    </div>
+                    <div style="font-size:18px; font-weight:bold; color:var(--success); direction:ltr;">${hrs} h</div>
+                </div>
+            `;
+        });
+    }
+
+    // 5. تغيير ألوان وثيمات المنصة + زر مشاركة بطاقة الإنجاز كصورة
+    if (achSection) {
+        const extraCard = document.createElement('div');
+        extraCard.className = 'card';
+        extraCard.style.flexDirection = 'column';
+        extraCard.style.gap = '12px';
+        extraCard.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+                <span style="font-size:15px; color:var(--text-muted);">🎨 لون المنصة:</span>
+                <div class="theme-dots">
+                    <div class="theme-dot" style="background:#3e82f7;" onclick="setTheme('#3e82f7')"></div>
+                    <div class="theme-dot" style="background:#32d74b;" onclick="setTheme('#32d74b')"></div>
+                    <div class="theme-dot" style="background:#bf5af2;" onclick="setTheme('#bf5af2')"></div>
+                    <div class="theme-dot" style="background:#ff9f0a;" onclick="setTheme('#ff9f0a')"></div>
+                </div>
+            </div>
+            <button class="btn-primary" style="width:100%; padding:12px; font-size:15px;" onclick="shareAchievementImage()">📸 تحميل بطاقة إنجازي لمشاركتها</button>
+        `;
+        achSection.appendChild(extraCard);
+    }
+
+    function setTheme(color) {
+        document.documentElement.style.setProperty('--accent', color);
+        localStorage.setItem('study_theme_color', color);
+    }
+    const savedColor = localStorage.getItem('study_theme_color');
+    if (savedColor) setTheme(savedColor);
+
+    function shareAchievementImage() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 800; canvas.height = 450;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#0d0d0f';
+        ctx.fillRect(0, 0, 800, 450);
+        ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3e82f7';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(20, 20, 760, 410);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 36px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🏆 بطاقة إنجاز تحدي الـ ${customTargetHours} ساعة`, 400, 95);
+
+        ctx.fillStyle = '#8e8e93';
+        ctx.font = '26px sans-serif';
+        ctx.fillText(`${studentProfile.name} • 🏫 ${studentProfile.school}`, 400, 155);
+
+        ctx.fillStyle = '#32d74b';
+        ctx.font = 'bold 68px sans-serif';
+        ctx.fillText(`${(totalSavedSeconds / 3600).toFixed(1)} ساعة مذاكرة`, 400, 260);
+
+        const st = typeof calculateStreak === 'function' ? calculateStreak() : 0;
+        ctx.fillStyle = '#ff9f0a';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText(`🔥 سلسلة الالتزام: ${st} يوم متتالي`, 400, 340);
+
+        const link = document.createElement('a');
+        link.download = `انجاز_${studentProfile.name}.png`;
+        link.href = canvas.toDataURL();
+        link.click();
+    }
+</script>
+<!-- التطوير التفاعلي لجروب المدرسة: دردشة + تشجيع + ترتيب المدارس -->
+<style>
+    .school-subtabs { display: flex; gap: 8px; width: 100%; margin-bottom: 12px; }
+    .subtab-btn {
+        flex: 1; padding: 10px; border-radius: 12px; background: #1c1c1e;
+        color: var(--text-muted); font-size: 14px; border: 1px solid #333; cursor: pointer;
+    }
+    .subtab-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+    .chat-box {
+        width: 100%; height: 220px; overflow-y: auto; background: #121214;
+        border: 1px solid #262629; border-radius: 16px; padding: 12px; margin-bottom: 10px;
+        display: flex; flex-direction: column; gap: 8px;
+    }
+    .chat-msg { background: #1e1e22; padding: 8px 12px; border-radius: 12px; font-size: 14px; max-width: 85%; align-self: flex-start; }
+    .chat-msg.mine { background: #1e3a8a; align-self: flex-end; }
+    .cheer-btn {
+        background: rgba(255, 159, 10, 0.15); color: #ff9f0a; border: 1px solid #ff9f0a44;
+        padding: 4px 10px; border-radius: 12px; font-size: 12px; cursor: pointer;
+    }
+</style>
+
+<script>
+    // تطوير واجهة جروب المدرسة لتشمل: الترتيب + دردشة المدرسة + ترتيب المدارس
+    const schoolTab = document.getElementById('tab-school');
+    if (schoolTab) {
+        const subNav = document.createElement('div');
+        subNav.className = 'school-subtabs';
+        subNav.innerHTML = `
+            <button class="subtab-btn active" onclick="switchSchoolView('board', this)">🏆 طلاب مدرستي</button>
+            <button class="subtab-btn" onclick="switchSchoolView('chat', this)">💬 دردشة المدرسة</button>
+            <button class="subtab-btn" onclick="switchSchoolView('all-schools', this)">🌍 ترتيب المدارس</button>
+        `;
+        const banner = document.getElementById('school-stats-banner');
+        schoolTab.insertBefore(subNav, banner);
+
+        // إضافة حاوية الدردشة وحاوية ترتيب المدارس
+        const chatArea = document.createElement('div');
+        chatArea.id = 'school-chat-view';
+        chatArea.style.display = 'none';
+        chatArea.style.width = '100%';
+        chatArea.innerHTML = `
+            <div class="chat-box" id="school-chat-msgs"></div>
+            <div style="display:flex; gap:8px; width:100%;">
+                <input type="text" id="chat-input" placeholder="اكتب رسالة تحفيزية لزملائك..." style="flex:1; background:#1c1c1e; border:1px solid #333; color:white; padding:12px; border-radius:14px;">
+                <button class="btn-primary" style="padding:12px 20px;" onclick="sendSchoolChat()">إرسال</button>
+            </div>
+        `;
+        schoolTab.appendChild(chatArea);
+
+        const allSchoolsArea = document.createElement('div');
+        allSchoolsArea.id = 'all-schools-view';
+        allSchoolsArea.style.display = 'none';
+        allSchoolsArea.style.width = '100%';
+        schoolTab.appendChild(allSchoolsArea);
+    }
+
+    function switchSchoolView(view, btn) {
+        document.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('school-leaderboard').style.display = view === 'board' ? 'block' : 'none';
+        document.getElementById('school-chat-view').style.display = view === 'chat' ? 'block' : 'none';
+        document.getElementById('all-schools-view').style.display = view === 'all-schools' ? 'block' : 'none';
+
+        if (view === 'chat') loadSchoolChat();
+        if (view === 'all-schools') loadTopSchools();
+    }
+
+    // 1. ميزة تشجيع الزميل (👏) داخل الترتيب
+    const baseRenderSchool = renderSchoolBoard;
+    renderSchoolBoard = async function() {
+        await baseRenderSchool();
+        if (!userAccount || !FIREBASE_DB_URL.startsWith('http')) return;
+        const safeSchool = userAccount.school.replace(/[.#$\[\]\/]/g, '_');
+        const res = await fetch(`${FIREBASE_DB_URL}/schools/${safeSchool}.json`);
+        const data = await res.json();
+        if (!data) return;
+
+        const cards = document.querySelectorAll('#school-leaderboard .card');
+        const sorted = Object.entries(data).map(([id, val]) => ({ id, ...val })).sort((a, b) => b.seconds - a.seconds);
+        
+        sorted.forEach((st, idx) => {
+            if (cards[idx] && st.id !== userAccount.id) {
+                const cheers = st.cheers || 0;
+                const btn = document.createElement('button');
+                btn.className = 'cheer-btn';
+                btn.innerText = `👏 شجعه (${cheers})`;
+                btn.onclick = () => cheerClassmate(safeSchool, st.id, cheers);
+                cards[idx].querySelector('div:first-child').appendChild(btn);
+            }
+        });
+    };
+
+    async function cheerClassmate(safeSchool, targetId, currentCheers) {
+        await fetch(`${FIREBASE_DB_URL}/schools/${safeSchool}/${targetId}/cheers.json`, {
+            method: 'PUT',
+            body: JSON.stringify(currentCheers + 1)
+        });
+        renderSchoolBoard();
+    }
+
+    // 2. دردشة حية بين طلاب نفس المدرسة
+    async function sendSchoolChat() {
+        const inp = document.getElementById('chat-input');
+        const text = inp.value.trim();
+        if (!text || !userAccount || !FIREBASE_DB_URL.startsWith('http')) return;
+        const safeSchool = userAccount.school.replace(/[.#$\[\]\/]/g, '_');
+
+        await fetch(`${FIREBASE_DB_URL}/chats/${safeSchool}.json`, {
+            method: 'POST',
+            body: JSON.stringify({
+                uid: userAccount.id,
+                name: userAccount.name,
+                text: text,
+                time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+            })
+        });
+        inp.value = '';
+        loadSchoolChat();
+    }
+
+    async function loadSchoolChat() {
+        const box = document.getElementById('school-chat-msgs');
+        if (!box || !userAccount || !FIREBASE_DB_URL.startsWith('http')) return;
+        const safeSchool = userAccount.school.replace(/[.#$\[\]\/]/g, '_');
+        const res = await fetch(`${FIREBASE_DB_URL}/chats/${safeSchool}.json`);
+        const data = await res.json();
+        box.innerHTML = data ? '' : '<div style="color:#666; text-align:center; margin:auto;">ابدأ الدردشة وشجع زملاء مدرستك!</div>';
+        if (data) {
+            Object.values(data).slice(-30).forEach(m => {
+                const isMine = m.uid === userAccount.id;
+                box.innerHTML += `
+                    <div class="chat-msg ${isMine ? 'mine' : ''}">
+                        <div style="font-size:11px; color:#aaa; margin-bottom:2px;">${m.name} • ${m.time}</div>
+                        <div>${m.text}</div>
+                    </div>
+                `;
+            });
+            box.scrollTop = box.scrollHeight;
+        }
+    }
+
+    // 3. ترتيب أقوى المدارس على مستوى المنصة بالكامل
+    async function loadTopSchools() {
+        const container = document.getElementById('all-schools-view');
+        if (!container || !FIREBASE_DB_URL.startsWith('http')) return;
+        container.innerHTML = '<div style="text-align:center; color:#888;">جاري حساب ترتيب المدارس...</div>';
+
+        const res = await fetch(`${FIREBASE_DB_URL}/schools.json`);
+        const data = await res.json();
+        if (!data) return;
+
+        const ranking = Object.entries(data).map(([schoolName, studentsObj]) => {
+            const list = Object.values(studentsObj);
+            const totalSec = list.reduce((sum, s) => sum + (s.seconds || 0), 0);
+            return { name: schoolName.replace(/_/g, ' '), count: list.length, hrs: (totalSec / 3600).toFixed(1) };
+        }).sort((a, b) => b.hrs - a.hrs);
+
+        container.innerHTML = '';
+        ranking.forEach((sc, i) => {
+            const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : `#${i + 1}`));
+            container.innerHTML += `
+                <div class="card" style="padding:14px 20px; margin-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <span style="font-size:22px;">${medal}</span>
+                        <div>
+                            <div style="font-weight:bold; font-size:16px;">🏫 ${sc.name}</div>
+                            <div style="font-size:12px; color:var(--text-muted);">عدد الطلاب: ${sc.count}</div>
+                        </div>
+                    </div>
+                    <div style="font-size:18px; font-weight:bold; color:var(--accent); direction:ltr;">${sc.hrs} h</div>
+                </div>
+            `;
+        });
+    }
+</script>
+<!-- نظام التسجيل وجروب المدرسة التلقائي (بدون أكواد) -->
+<style>
+    #login-overlay {
+        position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+        z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .login-box {
+        background: #171717; border: 1px solid #333; border-radius: 24px;
+        padding: 30px; width: 100%; max-width: 420px; text-align: center;
+    }
+    .login-box input {
+        width: 100%; background: #222; border: 1px solid #444; color: white;
+        padding: 14px; border-radius: 14px; margin-bottom: 12px; font-size: 16px; outline: none;
+    }
+    .login-box input:focus { border-color: var(--accent); }
+    .online-dot {
+        width: 10px; height: 10px; border-radius: 50%; background: var(--success);
+        display: inline-block; margin-left: 6px; box-shadow: 0 0 8px var(--success);
+    }
+</style>
+
+<!-- شاشة تسجيل الدخول عند فتح المنصة لأول مرة -->
+<div id="login-overlay" style="display:none;">
+    <div class="login-box">
+        <div style="font-size:24px; font-weight:bold; margin-bottom:8px;">مرحباً بك في تحدي الـ 1000 ساعة 🚀</div>
+        <div style="font-size:14px; color:var(--text-muted); margin-bottom:20px;">سجل بياناتك لتدخل تلقائياً في جروب مدرستك وتنافس زملاءك</div>
+        <input type="text" id="reg-name" placeholder="اسمك بالكامل (مثال: أحمد عادل)">
+        <input type="text" id="reg-school" list="schools-suggestions" placeholder="اسم مدرستك (اختر أو اكتب)">
+        <datalist id="schools-suggestions"></datalist>
+        <input type="text" id="reg-grade" placeholder="الصف الدراسي (مثال: تالتة ثانوي)">
+        <button class="btn-primary" style="width:100%; margin-top:10px;" onclick="completeRegistration()">دخول جروب المدرسة 🏆</button>
+    </div>
+</div>
+
+<script>
+    // ⚠️ ضع رابط Firebase الخاص بك هنا مكان النص التالي:
+    const FIREBASE_DB_URL = "ضع_رابط_فايربيز_هنا"; 
+
+    let userAccount = JSON.parse(localStorage.getItem('studyzone_user') || 'null');
+
+    // إظهار شاشة التسجيل إذا لم يسجل الطالب من قبل
+    if (!userAccount) {
+        document.getElementById('login-overlay').style.display = 'flex';
+        loadExistingSchools();
+    } else {
+        syncUserToCloud();
+    }
+
+    // جلب أسماء المدارس المسجلة مسبقاً كاقتراحات حتى يتطابق الاسم
+    async function loadExistingSchools() {
+        if (!FIREBASE_DB_URL.startsWith('http')) return;
+        try {
+            const res = await fetch(`${FIREBASE_DB_URL}/schools.json`);
+            const data = await res.json();
+            if (data) {
+                const dl = document.getElementById('schools-suggestions');
+                Object.keys(data).forEach(school => {
+                    dl.innerHTML += `<option value="${school}">`;
+                });
+            }
+        } catch(e) {}
+    }
+
+    function completeRegistration() {
+        const name = document.getElementById('reg-name').value.trim();
+        const school = document.getElementById('reg-school').value.trim();
+        const grade = document.getElementById('reg-grade').value.trim();
+        if (!name || !school) return alert('من فضلك اكتب اسمك واسم مدرستك أولاً!');
+
+        const userId = 'u_' + Date.now() + '_' + Math.floor(Math.random()*1000);
+        userAccount = { id: userId, name, school, grade };
+        localStorage.setItem('studyzone_user', JSON.stringify(userAccount));
+        document.getElementById('login-overlay').style.display = 'none';
+        syncUserToCloud();
+        if (typeof renderSchoolBoard === 'function') renderSchoolBoard();
+    }
+
+    // مزامنة ساعات الطالب وحالته (يذاكر الآن أم لا) تلقائياً مع جروب مدرسته
+    async function syncUserToCloud() {
+        if (!userAccount || !FIREBASE_DB_URL.startsWith('http')) return;
+        const isStudyingNow = (typeof swRunning !== 'undefined' && swRunning) || (typeof tmRunning !== 'undefined' && tmRunning);
+        const safeSchool = userAccount.school.replace(/[.#$\[\]\/]/g, '_');
+        
+        try {
+            await fetch(`${FIREBASE_DB_URL}/schools/${safeSchool}/${userAccount.id}.json`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name: userAccount.name,
+                    grade: userAccount.grade || '',
+                    seconds: totalSavedSeconds,
+                    studying: isStudyingNow,
+                    lastSeen: Date.now()
+                })
+            });
+        } catch(e) {}
+    }
+    setInterval(syncUserToCloud, 15000); // تحديث تلقائي كل 15 ثانية
+
+    // تحديث شاشة جروب المدرسة لتعرض كل طلاب المدرسة تلقائياً بدون أكواد
+    renderSchoolBoard = async function() {
+        const board = document.getElementById('school-leaderboard');
+        const banner = document.getElementById('school-stats-banner');
+        const schoolCard = document.querySelector('#tab-school .card');
+        if (!board || !userAccount) return;
+
+        // إخفاء أزرار الأكواد القديمة واستبدالها بمعلومات الطالب وزر تحديث
+        if (schoolCard) {
+            schoolCard.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <div style="font-size:18px; font-weight:bold;">👤 ${userAccount.name}</div>
+                        <div style="font-size:13px; color:var(--text-muted);">🏫 ${userAccount.school} ${userAccount.grade ? '• ' + userAccount.grade : ''}</div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn-primary" style="padding:8px 16px; font-size:13px;" onclick="renderSchoolBoard()">🔄 تحديث الترتيب</button>
+                        <button class="btn-secondary" style="padding:8px 14px; font-size:13px;" onclick="logoutStudent()">تعديل بياناتي</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (!FIREBASE_DB_URL.startsWith('http')) {
+            banner.innerText = '⚠️ ضع رابط Firebase في الكود لتفعيل الترتيب الحي لمدرستك';
+            return;
+        }
+
+        board.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px;">جاري تحميل ترتيب طلاب مدرستك...</div>';
+        const safeSchool = userAccount.school.replace(/[.#$\[\]\/]/g, '_');
+
+        try {
+            const res = await fetch(`${FIREBASE_DB_URL}/schools/${safeSchool}.json`);
+            const data = await res.json();
+            if (!data) return;
+
+            const students = Object.entries(data).map(([id, val]) => ({ id, ...val })).sort((a, b) => b.seconds - a.seconds);
+            const totalSchoolHrs = (students.reduce((s, x) => s + (x.seconds || 0), 0) / 3600).toFixed(1);
+
+            banner.innerText = `🏫 جروب مدرسة: ${userAccount.school} (${students.length} طلاب) • الإجمالي: ${totalSchoolHrs} ساعة`;
+            board.innerHTML = '';
+
+            students.forEach((st, idx) => {
+                const isMe = st.id === userAccount.id;
+                const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+                const hrs = ((st.seconds || 0) / 3600).toFixed(1);
+                const liveBadge = st.studying ? `<span style="color:var(--success); font-size:12px;"><span class="online-dot"></span>يذاكر الآن</span>` : '';
+
+                board.innerHTML += `
+                    <div class="card" style="padding:14px 20px; margin-bottom:10px; border-color:${isMe ? 'var(--accent)' : '#262629'};">
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            <span style="font-size:22px;">${medal}</span>
+                            <div>
+                                <div style="font-weight:bold; font-size:16px;">${st.name} ${isMe ? '(أنت)' : ''} ${liveBadge}</div>
+                                <div style="font-size:12px; color:var(--text-muted);">${st.grade || 'طالب'}</div>
+                            </div>
+                        </div>
+                        <div style="font-size:18px; font-weight:bold; color:var(--success); direction:ltr;">${hrs} h</div>
+                    </div>
+                `;
+            });
+        } catch(e) {
+            board.innerHTML = '<div style="text-align:center; color:var(--danger);">تأكد من الاتصال بالإنترنت</div>';
+        }
+    };
+
+    function logoutStudent() {
+        localStorage.removeItem('studyzone_user');
+        location.reload();
+    }
+</script>
+<!-- كود إلغاء جروبات المدرسة وشاشة التسجيل -->
+<style>
+    #login-overlay, #tab-school { display: none !important; }
+</style>
+<script>
+    // إزالة زر "جروب المدرسة" من القائمة الجانبية والسفلية
+    document.querySelectorAll('.nav-item').forEach(el => {
+        if (el.innerText.includes('جروب المدرسة')) el.remove();
+    });
+    // إيقاف المزامنة السحابية إن وجدت
+    if (typeof FIREBASE_DB_URL !== 'undefined') {
+        try { FIREBASE_DB_URL = ""; } catch(e) {}
+    }
+</script>
+<!-- كود الربط السحابي المُحدَّث والمضمون مع Supabase -->
+<script>
+    (function() {
+        const SB_URL = "https://voetexkojcassrzhjqmd.supabase.co";
+        const SB_KEY = "sb_publishable_ng2HvJg1Q5PessTQUggYsw_q4X11WuP";
+
+        async function loadFromSupabase() {
+            try {
+                const res = await fetch(`${SB_URL}/rest/v1/study_data?id=eq.1&select=content`, {
+                    headers: { 'apikey': SB_KEY }
+                });
+                if (!res.ok) return;
+                const rows = await res.json();
+                if (rows && rows[0] && rows[0].content) {
+                    const cloud = JSON.parse(rows[0].content);
+                    const cloudTotal = parseInt(cloud.total || '0');
+                    const localTotal = parseInt(localStorage.getItem('study_1000h_total') || '0');
+                    
+                    if (cloudTotal > localTotal || (localTotal === 0 && cloud.todos && cloud.todos !== '[]')) {
+                        localStorage.setItem('study_1000h_total', cloud.total || '0');
+                        localStorage.setItem('study_target_hours', cloud.target || '1000');
+                        localStorage.setItem('study_todos', cloud.todos || '[]');
+                        localStorage.setItem('study_logs', cloud.logs || '[]');
+                        localStorage.setItem('study_exams', cloud.exams || '[]');
+                        location.reload();
+                    }
+                }
+            } catch(e) {}
+        }
+
+        async function saveToSupabase() {
+            const payload = JSON.stringify({
+                total: localStorage.getItem('study_1000h_total') || '0',
+                target: localStorage.getItem('study_target_hours') || '1000',
+                todos: localStorage.getItem('study_todos') || '[]',
+                logs: localStorage.getItem('study_logs') || '[]',
+                exams: localStorage.getItem('study_exams') || '[]'
+            });
+            try {
+                await fetch(`${SB_URL}/rest/v1/study_data`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SB_KEY,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'resolution=merge-duplicates'
+                    },
+                    body: JSON.stringify({ id: 1, content: payload })
+                });
+            } catch(e) {}
+        }
+
+        if (typeof addStudyTime === 'function') {
+            const oldFn = addStudyTime;
+            addStudyTime = function(seconds) {
+                oldFn(seconds);
+                saveToSupabase();
+            };
+        }
+
+        loadFromSupabase();
+        setInterval(saveToSupabase, 20000);
+    })();
+</script>
+
+</body>
+</html>
